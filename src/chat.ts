@@ -18,7 +18,10 @@ export const providers = {
 }
 export type Provider = keyof typeof providers
 export type Connection = { provider: Provider; model: string; key: string }
+export type Source = { title: string; url: string; snippet: string }
 export type Message = {
+  web?: boolean
+  sources?: Source[]
   role: 'user' | 'assistant'
   content: string
   author?: string

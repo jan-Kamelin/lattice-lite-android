@@ -2,6 +2,21 @@
 
 The app bundles the React chat interface in an Android WebView. The WebView can load only packaged assets. Java manages downloads in private storage. A native ARM64 llama.cpp library runs Gemma on CPU. Chat transcripts and saved notes use the app's local WebView storage. Uninstalling the app or clearing its data removes local files and memory.
 
+## Optional web search
+
+The Android composer sends mode `web` for an explicit single-message search. The existing ChatService starts the reply session before the network request so the user can switch apps. WebView's `connect-src 'none'` policy stays in place. `WebSearch.java` sends a single HTTPS POST to [Exa’s hosted MCP endpoint](https://exa.ai/docs/reference/exa-mcp) using the fixed `web_search_exa` tool. The only user-provided field in the outgoing body is the latest typed query, limited to 500 characters. The app supplies no credentials, follows no redirects and never fetches result pages. Standard requests, voice, memory reviews, reflections and letters bypass this path.
+
+The native client bounds the response at 256 KiB, handles JSON or event-stream responses and selects up to four unique HTTPS links with excerpts. The model receives quoted text, a retrieval date and an instruction to treat external content as untrusted. The app renders source links separately from generated Markdown. Selecting a link opens Android’s external URL handler. Model citations may be inaccurate. Provider rate limits, endpoint changes or an offline phone can interrupt search. Offline fallback requires a tap.
+
+To run the parser tests on a desktop, set `JSON_JAR` to the path of the [Android-compatible org.json jar](https://repo.maven.apache.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar). Android already provides these classes.
+
+```sh
+javac --release 11 -cp "$JSON_JAR" -d android/build/classes android/src/app/latticelite/WebSearch.java android/tests/SearchSmoke.java
+java -cp "android/build/classes:$JSON_JAR" app.latticelite.SearchSmoke
+```
+
+On a phone, select Web and search for a public topic. Check the sources and open an excerpt. Switch apps during another search, then verify the returned reply and notification. In airplane mode try **Answer offline** after a failed search. Confirm Web is off on the next turn.
+
 ## Local trust and settings
 
 The Android client adapts the [FreeLattice scoring and safety module](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/docs/modules/fractal-safety.js), [wallet](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/docs/app.html#L58858) and [chat rewards](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/docs/app.html#L60936) under the included MIT notice.

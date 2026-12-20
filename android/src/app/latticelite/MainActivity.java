@@ -265,7 +265,7 @@ public final class MainActivity extends Activity implements ChatService.Client {
             runOnUiThread(() -> {
                 if (chat == null) { replyEvent("error", "Chat is starting. Please retry."); return; }
                 chat.generate(json, mode, chatId);
-                if ("reply".equals(mode)) requestAccess(false);
+                if ("reply".equals(mode) || "web".equals(mode)) requestAccess(false);
             });
         }
         @JavascriptInterface public void replyStored(String token) {

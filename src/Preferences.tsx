@@ -10,6 +10,7 @@ import {
   Cpu,
   Flame,
   House,
+  Globe,
   LockKeyhole,
   Mic,
   Moon,
@@ -28,6 +29,8 @@ type Options = {
   name: string
   relationship: Relationship
   dark: boolean
+  webAllowed: boolean
+  setWebAllowed: (value: boolean) => void
   automatic: boolean
   facts: number
   temporary: boolean
@@ -421,6 +424,16 @@ export function Preferences(props: Options) {
                 </>
               )}
             </section>
+            <h2>Web search</h2>
+            <section className="pref-group">
+              <Row
+                icon={Globe}
+                label="Allow web search"
+                detail="Tap Web before sending to share just that message with Exa. No account or API key needed."
+              >
+                <Switch label="Allow web search" on={props.webAllowed} change={props.setWebAllowed} />
+              </Row>
+            </section>
             <h2>Voice & notifications</h2>
             <section className="pref-group">
               <Row icon={AudioLines} label="Background voice" detail="Keep talking when you switch apps">
@@ -474,7 +487,7 @@ export function Preferences(props: Options) {
               </Row>
             </section>
             <p className="pref-note">
-              <LockKeyhole size={14} /> Lattice Lite 1.4.0 · On-device AI
+              <LockKeyhole size={14} /> Lattice Lite 1.5.0 · On-device AI
             </p>
           </>
         )}

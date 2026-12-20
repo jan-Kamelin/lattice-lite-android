@@ -1,4 +1,4 @@
-import type { Turn } from './chat'
+import type { Source, Turn } from './chat'
 
 export type Model = {
   id: string
@@ -55,15 +55,18 @@ export function nativeChat(
   turns: Turn[],
   signal: AbortSignal,
   append: (s: string) => void,
-  mode: 'voice' | 'reply' | 'letter' | 'review' | 'reflection',
+  mode: 'voice' | 'web' | 'reply' | 'letter' | 'review' | 'reflection',
   chatId = '',
+  onSources?: (sources: Source[]) => void,
 ) {
   return new Promise<string>((resolve, reject) => {
     let length = 0
     const stop = () => android!.stop()
     signal.addEventListener('abort', stop, { once: true })
     window.latticeReply = (kind, value) => {
-      if (kind === 'text') {
+      if (kind === 'sources') {
+        if (!signal.aborted) onSources?.(JSON.parse(value))
+      } else if (kind === 'text') {
         append(value.slice(length))
         length = value.length
       } else {

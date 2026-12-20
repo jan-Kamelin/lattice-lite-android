@@ -1,6 +1,6 @@
 import { android } from './native'
 import { useEffect, useRef, useState } from 'react'
-import { AudioLines, ArrowUp, FileText, Mic, Paperclip, Square, X } from 'lucide-react'
+import { AudioLines, ArrowUp, FileText, Globe, Mic, Paperclip, Square, X } from 'lucide-react'
 import type { Message } from './chat'
 
 type Recognition = {
@@ -19,6 +19,7 @@ const Speech = android ? undefined : (speech.SpeechRecognition ?? speech.webkitS
 
 export function Composer({
   busy,
+  webAllowed,
   onVoice,
   send,
   stop,
@@ -27,6 +28,7 @@ export function Composer({
   limit,
 }: {
   busy: boolean
+  webAllowed: boolean
   onVoice: () => void
   send: (message: Message) => void
   stop: () => void
@@ -36,6 +38,7 @@ export function Composer({
 }) {
   const area = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [web, setWeb] = useState(false)
   const [file, setFile] = useState<Message['file']>()
   const [warning, setWarning] = useState('')
   const [voice, setVoice] = useState<Recognition>()
@@ -77,6 +80,7 @@ export function Composer({
       if (!text.trim() || /[\0\uFFFD]/.test(text))
         return setWarning('Choose a nonempty UTF-8 text file.')
       if (text.length > limit) return setWarning(`Choose a file with fewer than ${limit} characters.`)
+      setWeb(false)
       setFile({ name: doc.name, text })
       setWarning('')
       area.current?.focus()
@@ -88,16 +92,30 @@ export function Composer({
     if (busy || voice || !draft.trim()) return
     if (draft.length + (file?.text.length ?? 0) + (file?.name.length ?? 0) > limit)
       return setWarning(`Shorten your message and file to ${limit} characters or fewer.`)
-    send({ role: 'user', content: draft.trim(), file })
+    if (web && draft.trim().length > 500)
+      return setWarning('Shorten your web search to 500 characters or fewer.')
+    send({ role: 'user', content: draft.trim(), file, web: web || undefined })
+    setWeb(false)
     change('')
     setFile(undefined)
     setWarning('')
   }
   return (
     <>
-      <div className="composer">
+      <div className={'composer' + (web ? ' searching' : '')}>
+        {web && (
+          <div className="web-hint" role="status">
+            <Globe size={16} />
+            <span>Only this message goes to Exa. Gemma answers on your phone.</span>
+          </div>
+        )}
         {file && (
-          <button className="attachment" onClick={() => setFile(undefined)} title="Remove attachment">
+          <button
+            className="attachment"
+            onClick={() => setFile(undefined)}
+            aria-label={'Remove attachment ' + file.name}
+            title="Remove attachment"
+          >
             <FileText />
             <span>{file.name}</span>
             <X />
@@ -107,7 +125,7 @@ export function Composer({
           ref={area}
           id="prompt"
           aria-label="Message"
-          placeholder={voice ? 'Listening…' : 'Ask anything'}
+          placeholder={voice ? 'Listening…' : web ? 'Search the web' : 'Ask anything'}
           rows={1}
           value={draft}
           readOnly={!!voice}
@@ -122,7 +140,7 @@ export function Composer({
             }
           }}
         />
-        <div className="controls">
+        <div className={'controls' + (webAllowed ? ' with-web' : '')}>
           <input
             hidden
             type="file"
@@ -133,15 +151,33 @@ export function Composer({
               e.target.value = ''
             }}
           />
-          <button
-            className="attach"
-            title="Attach a text file"
-            onClick={() => fileInput.current?.click()}
-          >
-            <Paperclip />
-            Attach
-          </button>
-          {android && !busy && !draft.trim() && !file && (
+          {!web && (
+            <button
+              className="attach"
+              title="Attach a text file"
+              aria-label="Attach a text file"
+              onClick={() => fileInput.current?.click()}
+            >
+              <Paperclip />
+              <span>Attach</span>
+            </button>
+          )}
+          {webAllowed && !busy && !file && (
+            <button
+              className="web-toggle"
+              aria-label="Web search"
+              aria-pressed={web}
+              onClick={() => {
+                setWeb(!web)
+                setWarning('')
+                area.current?.focus()
+              }}
+            >
+              <Globe size={17} /> Web
+              {web && <X size={14} />}
+            </button>
+          )}
+          {android && !busy && !draft.trim() && !file && !web && (
             <button className="voice-start" aria-label="Start voice chat" onClick={onVoice}>
               <AudioLines /> Voice
             </button>
@@ -164,7 +200,7 @@ export function Composer({
             <button
               className="send"
               disabled={!draft.trim() || !!voice}
-              aria-label="Send"
+              aria-label={web ? 'Search with Exa' : 'Send'}
               onClick={submit}
             >
               <ArrowUp size={22} strokeWidth={2.25} />

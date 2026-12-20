@@ -209,3 +209,33 @@ h2 { font-size: 20px; letter-spacing: -.5px; font-weight: 610; }
 .auto-settings li { border-top: 1px solid var(--line); font-size: 14px; padding: 5px 0; }
 .auto-settings li span { min-width: 0; }
 .save-memory { position: sticky; bottom: 0; box-shadow: 0 10px 0 var(--bg); }
+
+.with-web .attach { margin-right: 0; min-height: 40px; }
+.with-web .send { margin-left: auto; flex: none; }
+.with-web .voice-start { margin-left: auto; }
+.with-web .voice-start + .send { margin-left: 0; }
+.web-toggle, .web-label, .web-hint { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 13px; font-weight: 580; }
+.web-toggle { border-radius: 24px; padding: 0 11px; min-height: 40px; color: var(--text); font-weight: 500; }
+.web-toggle[aria-pressed=true] { background: var(--light); color: var(--accent); }
+.web-hint { margin: -3px 0 14px; font-size: 12px; font-weight: 470; color: var(--text); gap: 9px; }
+.web-hint svg { color: var(--accent); }
+.composer.searching { border-color: var(--accent); }
+.bubble .web-label { font-size: 12px; margin-bottom: 4px; }
+.retry-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.web-sources + .actions button { font-size: 12px; gap: 5px; }
+.web-sources { border: 1px solid var(--line); border-radius: 16px; margin: 14px 0 9px; font-size: 13px; line-height: 1.4; }
+.web-sources > div { padding: 10px 12px; }
+.web-sources > div + div { border-top: 1px solid var(--line); }
+.web-sources .web-label span { margin-left: auto; font-weight: 460; font-size: 12px; color: var(--muted); }
+.web-sources a { display: flex; gap: 9px; text-decoration: none; font-weight: 560; color: var(--ink); }
+.web-sources a:hover { color: var(--accent); }
+.web-sources a svg { margin: 3px 0 0 auto; color: var(--muted); }
+.web-sources a b { font-weight: 600; flex: none; color: var(--accent); background: var(--light); width: 22px; height: 22px; text-align: center; line-height: 22px; border-radius: 7px; }
+.web-sources small { font-weight: 480; display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.web-sources details { margin: 5px 0 0 31px; color: var(--text); font-size: 12px; }
+.web-sources summary { color: var(--accent); }
+@media(max-width: 390px) {
+  .with-web .attach span { display: none; }
+  .with-web .voice-start { padding: 0 10px; }
+  .with-web { gap: 4px; }
+}

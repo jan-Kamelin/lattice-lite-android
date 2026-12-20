@@ -35,6 +35,7 @@ public final class ChatService extends Service {
     private String voiceStatus;
     private String pendingChat;
     private volatile Engine generating;
+    private WebSearch lookup;
 
     @Override public IBinder onBind(Intent intent) { return new LocalBinder(); }
 
@@ -97,7 +98,8 @@ public final class ChatService extends Service {
         Notification.Builder notice = message(ACTIVE, ONGOING_ID, "")
             .setOngoing(true).setOnlyAlertOnce(true)
             .setContentTitle(talking ? "Voice chat is active" : "Writing a reply")
-            .setContentText(talking ? voiceStatus : "Running Gemma on your phone");
+            .setContentText(talking ? voiceStatus :
+                lookup != null ? "Searching the web with Exa" : "Running Gemma on your phone");
         if (Build.VERSION.SDK_INT >= 31 && talking)
             notice.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (talking) {
@@ -194,6 +196,7 @@ public final class ChatService extends Service {
     void cancel() {
         Engine engine = generating;
         if (engine != null) engine.cancelled = true;
+        if (lookup != null) lookup.cancel();
     }
 
     boolean busy() { return generating != null; }
@@ -206,8 +209,11 @@ public final class ChatService extends Service {
         if ("voice".equals(mode) && !session.voice()) { ui.replyEvent("done", ""); return; }
         Variant v = store.current();
         if (v == null) { ui.replyEvent("error", "Select an installed model in Settings."); return; }
-        boolean typed = "reply".equals(mode);
+        WebSearch search = "web".equals(mode) ? new WebSearch() : null;
+        boolean typed = search != null || "reply".equals(mode);
+        lookup = search;
         if (typed && !startSession(ChatSession.Mode.REPLY)) {
+            lookup = null;
             ui.replyEvent("error", "Couldn’t start the reply. Return to Lattice Lite and retry.");
             return;
         }
@@ -219,15 +225,32 @@ public final class ChatService extends Service {
             String error = "";
             try {
                 JSONArray messages = new JSONArray(json);
+                if (store.memory().lowMemory)
+                    throw new IllegalStateException("Memory is low. Close other apps or select a smaller Gemma.");
+                if (search != null && !engine.cancelled) {
+                    JSONObject last = messages.getJSONObject(messages.length() - 1);
+                    if (!"user".equals(last.getString("role")))
+                        throw new IllegalStateException("Enter a question to search.");
+                    String question = last.getString("content");
+                    JSONArray sources = search.search(question);
+                    last.put("content", WebSearch.prompt(question, sources));
+                    main.post(() -> {
+                        if (client != ui || engine.cancelled || generating != engine) return;
+                        lookup = null;
+                        ui.replyEvent("sources", sources.toString());
+                        if (manager.areNotificationsEnabled()) {
+                            try { manager.notify(ONGOING_ID, ongoing(false)); }
+                            catch (SecurityException denied) { /* Notifications are optional. */ }
+                        }
+                    });
+                }
                 List<String> turns = new ArrayList<>();
                 for (int i = 1; i < messages.length(); i++) {
                     JSONObject msg = messages.getJSONObject(i);
                     String role = msg.getString("role").equals("user") ? "user" : "model";
                     turns.add(role + "\n" + Engine.quote(msg.getString("content")));
                 }
-                if (store.memory().lowMemory)
-                    throw new IllegalStateException("Memory is low. Close other apps or select a smaller Gemma.");
-                engine.run(store.file(v).getPath(), messages.getJSONObject(0).getString("content"),
+                if (!engine.cancelled) engine.run(store.file(v).getPath(), messages.getJSONObject(0).getString("content"),
                         turns, Math.max(1, store.cores / 2));
             } catch (Exception e) {
                 error = e.getMessage() == null ? "Unable to run Gemma." : e.getMessage();
@@ -235,6 +258,7 @@ public final class ChatService extends Service {
             String result = error;
             main.post(() -> {
                 generating = null;
+                lookup = null;
                 if (client != ui) return;
                 // Keep the service alive through the UI's local history write. A stalled
                 // renderer must not leave an ongoing notification behind indefinitely.

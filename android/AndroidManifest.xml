@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.latticelite" android:versionName="1.4.0" android:versionCode="5">
+    package="app.latticelite" android:versionName="1.5.0" android:versionCode="6">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -23,7 +23,7 @@
         <service android:name=".ChatService" android:exported="false" android:stopWithTask="true"
             android:foregroundServiceType="specialUse|microphone|mediaPlayback">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Finish a user-requested on-device Gemma text reply while another app is visible"/>
+                android:value="Finish a user-requested optional web search and on-device Gemma text reply while another app is visible"/>
         </service>
         <service android:name=".Transfer" android:foregroundServiceType="dataSync" android:exported="false"/>
     </application>

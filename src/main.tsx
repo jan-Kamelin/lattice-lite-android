@@ -8,6 +8,7 @@ import {
   Download,
   Ellipsis,
   FileText,
+  Globe,
   House,
   Lightbulb,
   Mail,
@@ -22,7 +23,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { context, providers, requestChat, type Chat, type Connection, type Message } from './chat'
+import {
+  context,
+  providers,
+  requestChat,
+  type Chat,
+  type Connection,
+  type Message,
+  type Source,
+} from './chat'
 import { initialHome, letterRequest } from './continuity'
 import { Settings } from './Settings'
 import { HomePanel } from './HomePanel'
@@ -119,6 +128,8 @@ function App() {
   const [answer, stream] = useState('')
   const [download, askDownload] = useState(false)
   const [letter, setLetter] = useState('')
+  const [webAllowed, allowWeb] = useState(() => !!android && read('webAllowed', true))
+  const [liveSources, updateSources] = useState<Source[]>()
   const [autoEnabled, setAutoEnabled] = useState(() => read('autoEnabled', true))
   const [beforeLearning, setBeforeLearning] = useState<string[] | null>(null)
   const automatic = !!android && autoEnabled && !temporary
@@ -183,15 +194,19 @@ function App() {
     }
   }
   function retry() {
-    generate(last?.role === 'assistant' ? chat.messages.slice(0, -1) : chat.messages)
+    const messages = last?.role === 'assistant' ? chat.messages.slice(0, -1) : chat.messages
+    generate(messages, last?.sources ? 'web' : 'reply')
   }
 
   async function generate(
     messages: Message[],
-    mode: 'reply' | 'letter' | 'voice' = 'reply',
+    mode: 'reply' | 'web' | 'letter' | 'voice' = 'reply',
     approved = false,
   ) {
     if (job.current) return
+    const web = mode === 'web'
+    if (web && (!webAllowed || messages.at(-1)?.file || !messages.at(-1)?.web)) return
+    const refreshing = web && messages.length < chat.messages.length
     const writing = mode === 'letter'
     const incoming = !writing && messages.length > chat.messages.length ? messages.at(-1) : undefined
     const { direct, review } = automatic && incoming ? candidates(incoming) : { direct: [], review: '' }
@@ -230,8 +245,12 @@ function App() {
       openDrawer(false)
       returnToSettings.current = false
       show('letter')
+    } else if (refreshing) {
+      // Keep the previous answer on disk until the replacement succeeds.
+      setChat(next)
     } else record(next)
-    setStatus('Thinking…')
+    setStatus(web ? 'Searching the web with Exa…' : 'Thinking…')
+    let sources: Source[] | undefined
     let result = ''
     let replyToken = ''
     const append = (delta: string) => {
@@ -260,7 +279,12 @@ function App() {
           signal,
           append,
           mode,
-          mode === 'reply' && !temporary ? next.id : '',
+          (web || mode === 'reply') && !temporary ? next.id : '',
+          (hits) => {
+            sources = hits
+            updateSources(hits)
+            setStatus('Reading sources on your phone…')
+          },
         )
         if (trust && incoming && result.trim() && !signal.aborted) {
           if (memory !== previous) relationship.contribution('save')
@@ -286,9 +310,14 @@ function App() {
       if (mode === 'voice' && !signal.aborted) throw err
       if (!signal.aborted) fail(err instanceof Error ? err.message : 'Unable to generate a response.')
     } finally {
-      if (result.trim() && !writing)
-        record({ ...next, messages: [...messages, { role: 'assistant', content: result, author }] })
-      if (replyToken && mode === 'reply') android?.replyStored(replyToken)
+      if (refreshing && (signal.aborted || !result.trim())) setChat(chat)
+      else if (result.trim() && !writing)
+        record({
+          ...next,
+          messages: [...messages, { role: 'assistant', content: result, author, sources }],
+        })
+      updateSources(undefined)
+      if (replyToken && (mode === 'reply' || web)) android?.replyStored(replyToken)
       if (writing && signal.aborted) setLetter('')
       stream('')
       setStatus('')
@@ -335,6 +364,10 @@ function App() {
           relationship={relationship}
           dark={dark}
           fontSize={fontSize}
+          webAllowed={webAllowed}
+          setWebAllowed={(enabled) => {
+            if (save('webAllowed', enabled)) allowWeb(enabled)
+          }}
           automatic={autoEnabled}
           facts={home.learned?.length ?? 0}
           setSize={(size) => {
@@ -529,6 +562,11 @@ function App() {
                 {chat.messages.map((m, i) =>
                   m.role === 'user' ? (
                     <div className="bubble" key={i}>
+                      {m.web && (
+                        <div className="web-label">
+                          <Globe size={14} /> Web search
+                        </div>
+                      )}
                       {m.file && (
                         <details>
                           <summary>
@@ -546,14 +584,17 @@ function App() {
                       text={m.content}
                       author={m.author}
                       busy={busy}
-                      retry={i === chat.messages.length - 1 ? retry : undefined}
+                      sources={m.sources}
+                      retry={
+                        i === chat.messages.length - 1 && (!m.sources || webAllowed) ? retry : undefined
+                      }
                     />
                   ),
                 )}
                 {panel !== 'letter' && (
                   <>
                     {answer ? (
-                      <Reply text={answer} author={author} busy />
+                      <Reply text={answer} author={author} sources={liveSources} busy />
                     ) : (
                       status && (
                         <div role="status" className="status">
@@ -598,9 +639,16 @@ function App() {
                       </p>
                     )}
                     {!busy && last?.role === 'user' && !download && (
-                      <button className="secondary" onClick={retry}>
-                        Retry
-                      </button>
+                      <div className="retry-options">
+                        {last.web && webAllowed && (
+                          <button className="secondary" onClick={() => generate(chat.messages, 'web')}>
+                            <Globe size={16} /> Retry with Exa
+                          </button>
+                        )}
+                        <button className="secondary" onClick={retry}>
+                          {last.web ? 'Answer offline' : 'Retry'}
+                        </button>
+                      </div>
                     )}
                     {canWrite && (
                       <button className="write" onClick={() => generate(chat.messages, 'letter')}>
@@ -620,7 +668,8 @@ function App() {
               draft={draft}
               change={setDraft}
               busy={busy}
-              send={(m) => generate([...chat.messages, m])}
+              webAllowed={webAllowed}
+              send={(m) => generate([...chat.messages, m], m.web ? 'web' : 'reply')}
               stop={() => job.current?.abort()}
               limit={local ? 6400 : 23000}
             />

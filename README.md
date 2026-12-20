@@ -26,6 +26,20 @@ Use Wi-Fi for large downloads. **Pause** preserves progress. To resume, reopen t
 
 For builds and device requirements, see the [Android guide](android/README.md).
 
+## Search the web on Android
+
+Tap **Web** beside the paperclip, type a self-contained question and send it. You can also type first and then tap **Web**. No account, API key or extra download is needed. Tap **Web** again before sending to cancel the selection. Search turns off after each message.
+
+<p>
+  <img src="docs/Web-search.png" alt="A one-time web search with a privacy reminder before sending" width="260">
+  <img src="docs/Web-sources.png" alt="Example Gemma answer with numbered sources and expandable excerpts" width="260">
+</p>
+
+- **What goes online?** [Exa](https://exa.ai) receives your entire selected message (up to 500 characters) and normal network information such as your IP address. Leave private details out. No other turns, attachments, Home, trust stats or saved memories are included in the request. Voice, ordinary chat and letters still work offline after model setup. Disable **Settings → Allow web search** to hide the search controls.
+- **Check an answer.** Gemma uses up to four search excerpts on your phone. Open **Excerpt** to read the text or tap the source title to open the site in your browser. Citations can be wrong, particularly with small models. Check the linked page for dates and important details.
+- **Search again with Exa** repeats the original search online. A failed lookup offers **Retry with Exa** or **Answer offline**. Searches need internet access and the free service has rate limits. Stopping a search cannot retract a query already sent.
+- **Temporary chat** skips local history and memory. Selecting **Web** still sends that question to Exa. In regular chats, results and excerpts are saved locally with the reply. File attachments can only be used with local chat.
+
 ## Settings and trust
 
 Open the sidebar and tap **Settings**. The card at the top shows your current trust level, score, days together, LatticePoints (LP), streak and what is still needed for the next level. **View trust details** opens the score breakdown, all eight milestones, local activity, and your AI’s reflections.

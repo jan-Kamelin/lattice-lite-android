@@ -238,7 +238,7 @@ export function Gemma({ finish }: { finish: (label: string) => void }) {
         )}
         <p className="privacy">
           <LockKeyhole size={14} />
-          Chats and memory stay on this device
+          Gemma runs locally · Web search is optional
         </p>
       </div>
       {legal && (

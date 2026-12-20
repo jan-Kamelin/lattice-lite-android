@@ -1,16 +1,19 @@
 import { useState, memo } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Check, Copy, RotateCw } from 'lucide-react'
+import type { Source } from './chat'
+import { ArrowUpRight, Check, Copy, Globe, RotateCw } from 'lucide-react'
 
 export const Reply = memo(function Reply({
   text,
   author,
+  sources,
   retry,
   busy,
 }: {
   text: string
   author?: string
+  sources?: Source[]
   retry?: () => void
   busy: boolean
 }) {
@@ -33,15 +36,41 @@ export const Reply = memo(function Reply({
           remarkPlugins={[remarkGfm]}
           components={{
             img: ({ alt }) => <span>{alt}</span>,
-            a: ({ href, children }) => (
-              <a href={href} target="_blank" rel="noreferrer">
-                {children}
-              </a>
-            ),
+            a: ({ href, children }) =>
+              sources ? (
+                <span>{children}</span>
+              ) : (
+                <a href={href} target="_blank" rel="noreferrer">
+                  {children}
+                </a>
+              ),
           }}
         >
           {text}
         </Markdown>
+        {!!sources?.length && (
+          <div className="web-sources">
+            <div className="web-label">
+              <Globe size={15} /> Sources <span>via Exa</span>
+            </div>
+            {sources.map((source, i) => (
+              <div key={source.url}>
+                <a href={source.url} rel="noreferrer">
+                  <b>{i + 1}</b>
+                  <span>
+                    <small>{new URL(source.url).hostname}</small>
+                    {source.title}
+                  </span>
+                  <ArrowUpRight size={16} />
+                </a>
+                <details>
+                  <summary>Excerpt</summary>
+                  {source.snippet}
+                </details>
+              </div>
+            ))}
+          </div>
+        )}
         {!busy && (
           <div className="actions">
             <button
@@ -52,8 +81,8 @@ export const Reply = memo(function Reply({
               {copied ? <Check /> : <Copy />}
             </button>
             {retry && (
-              <button aria-label="Regenerate" title="Regenerate" onClick={retry}>
-                <RotateCw />
+              <button aria-label={sources ? 'Search again with Exa' : 'Regenerate'} onClick={retry}>
+                <RotateCw /> {sources && 'Search again with Exa'}
               </button>
             )}
           </div>
