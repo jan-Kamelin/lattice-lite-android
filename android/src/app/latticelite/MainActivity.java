@@ -19,6 +19,7 @@ public final class MainActivity extends Activity {
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WebView page;
     private Store store;
+    private Voice voice;
     private volatile Engine generating;
     private ValueCallback<Uri[]> chooser;
     private String backup;
@@ -28,6 +29,10 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         store = new Store(this);
         page = new WebView(this);
+        voice = new Voice(this, (id, kind, text) -> {
+            if (!isDestroyed()) page.evaluateJavascript("window.latticeVoice?.(" + id + "," +
+                JSONObject.quote(kind) + "," + JSONObject.quote(text) + ")", null);
+        });
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(page);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -120,7 +125,29 @@ public final class MainActivity extends Activity {
         });
     }
 
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == Voice.PERMISSION) voice.permitted(results.length > 0 &&
+            results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        voice.resume();
+    }
+
+    @Override protected void onStop() {
+        voice.background();
+        super.onStop();
+    }
+
     public final class Bridge {
+        @JavascriptInterface public void listen(int turn) { runOnUiThread(() -> voice.listen(turn)); }
+        @JavascriptInterface public void speak(int turn, String text) {
+            runOnUiThread(() -> voice.speak(turn, text));
+        }
+        @JavascriptInterface public void endVoice() { runOnUiThread(voice::stop); }
+
         @JavascriptInterface public String state() throws JSONException { return store.state(); }
 
         @JavascriptInterface public String choose(String id) {
@@ -218,6 +245,7 @@ public final class MainActivity extends Activity {
         if (level >= TRIM_MEMORY_UI_HIDDEN && generating == null) worker.execute(Engine::release);
     }
     @Override protected void onDestroy() {
+        voice.destroy();
         new Bridge().stop();
         worker.execute(Engine::release);
         page.removeJavascriptInterface("LatticeAndroid");

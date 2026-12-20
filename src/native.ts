@@ -29,10 +29,14 @@ declare global {
       remove(id: string): void
       generate(json: string): void
       stop(): void
+      listen(turn: number): void
+      speak(turn: number, text: string): void
+      endVoice(): void
       exportHome(json: string): void
       theme(night: boolean): void
     }
     latticeReply?: (kind: string, value: string) => void
+    latticeVoice?: (turn: number, kind: string, text: string) => void
     latticeBack?: () => boolean
   }
 }

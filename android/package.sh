@@ -20,13 +20,22 @@ for name in ["LICENSE-llama.cpp","Notice.txt","GemmaTerms.txt","../LICENSE-FreeL
     shutil.copy(name,folder)
 shutil.copy("../dist/.vite/license.md",folder/"ThirdParty.md")
 PY
+export VOICE_CACHE="${VOICE_CACHE:-build/voice}"
+python3 voice/prepare.py
+mkdir -p "$out/assets/voice-notices"
+cp voice/LICENSE-* voice/MODEL_CARD voice/NOTICE.md "$out/assets/voice-notices/"
+toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+"$toolchain/aarch64-linux-android28-clang++" -std=c++17 -O2 -fPIC -shared -static-libstdc++ \
+    -Wl,-z,max-page-size=16384 -Wl,--no-undefined -I"$VOICE_CACHE" native/speech.cpp \
+    -L"$out/lib/arm64-v8a" -lsherpa-onnx-c-api -o "$out/lib/arm64-v8a/libvoice.so"
+"$toolchain/llvm-strip" --strip-unneeded "$out/lib/arm64-v8a/libvoice.so"
 aapt2 compile --dir res -o "$out/res.zip"
-aapt2 link -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A "$out/assets" -o "$out/base.apk" "$out/res.zip"
+aapt2 link -0 zip -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A "$out/assets" -o "$out/base.apk" "$out/res.zip"
 javac --release 11 -cp "$ANDROID_JAR" -d "$out/classes" src/app/latticelite/*.java
 d8 --min-api 28 --lib "$ANDROID_JAR" --output "$out/dex" "$out"/classes/app/latticelite/*.class
 stripper="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 "$stripper" --strip-unneeded build/arm64/liblattice.so -o "$out/lib/arm64-v8a/liblattice.so"
-(cd "$out" && zip -q -0 base.apk lib/arm64-v8a/liblattice.so && zip -qj base.apk dex/classes.dex)
+(cd "$out" && zip -q -0 base.apk lib/arm64-v8a/*.so && zip -qj base.apk dex/classes.dex)
 zipalign -P 16 -f 4 "$out/base.apk" "$out/aligned.apk"
 apksigner sign --ks "$KEYSTORE" --ks-pass env:KEY_PASS --out build/Lattice-Lite.apk "$out/aligned.apk"
 apksigner verify --verbose build/Lattice-Lite.apk

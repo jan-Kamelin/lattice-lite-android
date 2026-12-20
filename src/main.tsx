@@ -26,6 +26,7 @@ import { context, providers, requestChat, type Chat, type Connection, type Messa
 import { initialHome, letterRequest } from './continuity'
 import { Settings } from './Settings'
 import { HomePanel } from './HomePanel'
+import { VoiceChat } from './VoiceChat'
 import { Composer } from './Composer'
 import { Reply } from './Reply'
 import { Wave } from './Wave'
@@ -87,9 +88,9 @@ function App() {
     const state = device()
     return state.models.find((m) => m.id === state.active)?.label || ''
   })
-  const [panel, show] = useState<'memory' | 'home' | 'settings' | 'search' | 'edit' | 'letter' | null>(
-    null,
-  )
+  const [panel, show] = useState<
+    'memory' | 'home' | 'settings' | 'search' | 'edit' | 'letter' | 'voice' | null
+  >(null)
   const [query, search] = useState('')
   const [edit, setEdit] = useState<Chat>()
   const [history, setHistory] = useState(() => read<Chat[]>('history', []))
@@ -157,6 +158,7 @@ function App() {
     following.current = true
   }
   function close() {
+    if (panel === 'voice') job.current?.abort()
     if (panel === 'letter') {
       job.current?.abort()
       fail('')
@@ -175,7 +177,11 @@ function App() {
     generate(last?.role === 'assistant' ? chat.messages.slice(0, -1) : chat.messages)
   }
 
-  async function generate(messages: Message[], mode: 'reply' | 'letter' = 'reply', approved = false) {
+  async function generate(
+    messages: Message[],
+    mode: 'reply' | 'letter' | 'voice' = 'reply',
+    approved = false,
+  ) {
     if (job.current) return
     const writing = mode === 'letter'
     const incoming = !writing && messages.length > chat.messages.length ? messages.at(-1) : undefined
@@ -230,6 +236,9 @@ function App() {
         withMemory(temporary ? undefined : { ...home, learned: facts }, next, messages, automatic),
       )
       if (android) {
+        if (mode === 'voice')
+          turns[0].content +=
+            '\nThis is a spoken conversation. Answer in one or two short sentences in plain English, without Markdown.'
         await nativeChat([turns[0], ...turns.slice(1).slice(-24)], signal, append)
         if (review && result.trim() && !signal.aborted && !facts.includes(review)) {
           setStatus('Checking memory…')
@@ -246,7 +255,9 @@ function App() {
         await requestChat(config, turns, signal, append)
       }
       if (!result.trim()) throw new Error('No reply received. Try again or choose a different model.')
+      if (mode === 'voice' && !signal.aborted) return result
     } catch (err) {
+      if (mode === 'voice' && !signal.aborted) throw err
       if (!signal.aborted) fail(err instanceof Error ? err.message : 'Unable to generate a response.')
     } finally {
       if (result.trim() && !writing)
@@ -546,6 +557,7 @@ function App() {
           <div className="compose-area">
             <Composer
               key={chat.id}
+              onVoice={() => show('voice')}
               draft={draft}
               change={setDraft}
               busy={busy}
@@ -586,6 +598,15 @@ function App() {
           )}
         </footer>
       </main>
+      {panel === 'voice' && (
+        <VoiceChat
+          name={author || 'Gemma'}
+          temporary={temporary}
+          answer={answer}
+          ask={(content) => generate([...chat.messages, { role: 'user', content }], 'voice')}
+          close={close}
+        />
+      )}
       {panel === 'settings' && (
         <Modal title="Model settings" close={close}>
           <Settings

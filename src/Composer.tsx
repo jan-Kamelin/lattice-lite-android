@@ -1,6 +1,6 @@
 import { android } from './native'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, FileText, Mic, Paperclip, Square, X } from 'lucide-react'
+import { AudioLines, ArrowUp, FileText, Mic, Paperclip, Square, X } from 'lucide-react'
 import type { Message } from './chat'
 
 type Recognition = {
@@ -19,6 +19,7 @@ const Speech = android ? undefined : (speech.SpeechRecognition ?? speech.webkitS
 
 export function Composer({
   busy,
+  onVoice,
   send,
   stop,
   draft,
@@ -26,6 +27,7 @@ export function Composer({
   limit,
 }: {
   busy: boolean
+  onVoice: () => void
   send: (message: Message) => void
   stop: () => void
   draft: string
@@ -139,6 +141,11 @@ export function Composer({
             <Paperclip />
             Attach
           </button>
+          {android && !busy && !draft.trim() && !file && (
+            <button className="voice-start" aria-label="Start voice chat" onClick={onVoice}>
+              <AudioLines /> Voice
+            </button>
+          )}
           {Speech && (
             <button
               className={'icon mic' + (voice ? ' active' : '')}

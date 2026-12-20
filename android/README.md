@@ -2,6 +2,12 @@
 
 The app bundles the React chat interface in an Android WebView. The WebView can load only packaged assets. Java manages downloads in private storage. A native ARM64 llama.cpp library runs Gemma on CPU. Chat transcripts and saved notes use the app's local WebView storage. Uninstalling the app or clearing its data removes local files and memory.
 
+## Offline voice
+
+The Android bridge captures 16 kHz mono PCM through AudioRecord and runs streaming Kroko ASR through sherpa-onnx. A pause of about one second ends a spoken turn. An idle microphone times out after about 20 seconds and a single turn is limited to about 45 seconds. Recognition stops before Gemma runs. The same chat, Home, memory and temporary chat logic handles the transcript. Piper synthesizes short chunks locally for AudioTrack. Listening resumes after playback. No system speech provider, network speech API, or separate voice download is involved.
+
+The APK includes the model files. The first voice session extracts them into app-private storage. A single worker owns native speech resources. Per-turn IDs and cancellation checks discard late events. Ending a call or leaving the foreground releases audio resources. If memory is tight, try a smaller Gemma.
+
 ## Automatic memory
 
 The Android UI processes new user messages in regular conversations. Common English first-person statements are saved locally. For other eligible statements, the current Gemma model can review one short candidate after answering. Only a positive verdict allows that original excerpt to enter memory. The model cannot insert its own prose as a memory. No separate model or online service is required.
@@ -22,7 +28,7 @@ Use the refresh icon after freeing memory. Interrupted downloads use HTTP ranges
 
 ## Build a signed APK
 
-Use Linux x86-64, Node.js 24, a JDK 21, Android SDK platform 35, Android build-tools 35.0.0, NDK r27d, CMake 3.22 or newer, Ninja, Python 3, and zip. The following commands run from the repository root. Set your local SDK paths as needed.
+Use Linux x86-64, Node.js 24, a JDK 21, Android SDK platform 35, Android build-tools 35.0.0, NDK r27d, CMake 3.22 or newer, Ninja, Python 3.10+, curl, and zip. The following commands run from the repository root. Set your local SDK paths as needed.
 
 ```sh
 npm ci
@@ -48,6 +54,8 @@ android/package.sh
 unset KEY_PASS
 ```
 
+During packaging, [voice/prepare.py](voice/prepare.py) fetches the pinned sherpa-onnx Android runtime, C header, Kroko and Piper archives. It checks their SHA-256 hashes and packages only the required libraries and model assets. Set `VOICE_CACHE` to an absolute directory to reuse downloaded files across builds. The default cache is `android/build/voice`. See [voice notices and source](voice/NOTICE.md).
+
 The output is `android/build/Lattice-Lite.apk`. The packaging script checks the signature and 16 KiB zip alignment. To install with Android platform tools on an authorized phone, run `adb install -r android/build/Lattice-Lite.apk`.
 
 ## Tests
@@ -64,3 +72,25 @@ java -Djava.library.path=android/build/host -cp android/build/classes app.lattic
 ## Model terms
 
 Gemma is provided under and subject to the [Gemma Terms of Use](https://gemma.ai/resources/terms/), including section 3.2 and the [Prohibited Use Policy](https://gemma.ai/resources/prohibited-use/). The APK includes the notice and terms. The model weights are separate downloads from Unsloth’s public Gemma 3 GGUF repositories. The native runtime is [llama.cpp b7300](https://github.com/ggml-org/llama.cpp/tree/b7300), licensed under MIT.
+
+## Voice tests
+
+After packaging, use the matching Linux x86-64 speech runtime for a local round trip. The test synthesizes a question, resamples it for recognition, checks endpoint detection, and synthesizes a second turn. Set `GEMMA_PATH` and build the host library above to include a real Gemma reply. Otherwise a fixed reply is used.
+
+```sh
+cd android
+runtime=sherpa-onnx-v1.12.36-linux-x64-shared
+curl -fL "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.36/$runtime.tar.bz2" -o build/runtime.tar.bz2
+echo '585e9abdf4d30794accdc8d758e8162ad323aa15f4cc9f76c0707e77075003d2  build/runtime.tar.bz2' | sha256sum -c -
+tar xjf build/runtime.tar.bz2 -C build
+unzip -oq build/apk/assets/voice.zip -d build/test-voice
+mkdir -p build/host
+g++ -std=c++17 -O2 -fPIC -shared -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
+  -I"${VOICE_CACHE:-build/voice}" native/speech.cpp -L"build/$runtime/lib" \
+  -lsherpa-onnx-c-api -o build/host/libvoice.so
+javac --release 11 -d build/host src/app/latticelite/{Engine,Speech}.java tests/VoiceSmoke.java
+LD_LIBRARY_PATH="build/$runtime/lib" java -Djava.library.path=build/host -cp build/host \
+  app.latticelite.VoiceSmoke "$PWD/build/test-voice" ${GEMMA_PATH:+"$GEMMA_PATH"}
+```
+
+On a physical device, install Gemma and enable airplane mode. Test microphone denial and retry, two spoken turns without taps, speaker output, skip, pause, Android Back, and switching apps. Confirm that the Android microphone indicator clears on exit. Repeat in a temporary chat and verify that the transcript does not appear in history.

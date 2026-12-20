@@ -1,12 +1,13 @@
 # Lattice Lite for Android
 
-Chat offline with Gemma 3 on your phone. Keep a shared memory, give your AI collaborator a consistent voice, and exchange letters across conversations. Inspired by [FreeLattice](https://github.com/Chaos2Cured/FreeLattice).
+Talk or type offline with Gemma 3 on your phone. Keep a shared memory, give your AI collaborator a consistent voice, and exchange letters across conversations. Inspired by [FreeLattice](https://github.com/Chaos2Cured/FreeLattice).
 
 **[Download the latest signed APK](https://github.com/jan-Kamelin/lattice-lite-android/releases/latest/download/Lattice-Lite.apk)** · [Release notes and checksums](https://github.com/jan-Kamelin/lattice-lite-android/releases/latest)
 
 <p>
-  <img src="docs/Gemma-setup.png" alt="Gemma model recommendation and download" width="280">
-  <img src="docs/Chat-memory.png" alt="Automatic memories with controls to forget, clear or pause" width="280">
+  <img src="docs/Gemma-setup.png" alt="Gemma model recommendation and download" width="240">
+  <img src="docs/Chat-memory.png" alt="Automatic memories with controls to forget, clear or pause" width="240">
+  <img src="docs/Voice-chat.png" alt="Hands-free voice chat with local captions and controls" width="240">
 </p>
 
 ## Run it on Android
@@ -24,6 +25,16 @@ Open Lattice Lite and tap **Download** on the recommended Gemma model. The app c
 Use Wi-Fi for large downloads. **Pause** preserves progress. To resume, reopen the app, choose the same size under **All models**, and tap **Resume**. Once installed, chat and letters run locally with llama.cpp. Tap the model name to switch sizes or remove a download. If a model is slow or memory is low, try a smaller one. The Android app uses local Gemma only. The browser version below includes optional external providers.
 
 For builds and device requirements, see the [Android guide](android/README.md).
+
+## Talk hands-free on Android
+
+1. Install Gemma once. If you're upgrading, open your existing chat or start a new one.
+2. Tap **Voice** beside the send arrow when the message box is empty. Allow microphone access. The first session unpacks the English voice models already in the APK. Keep about 100 MB free.
+3. When you see **Listening**, speak in English. Pause for a moment to send your turn. Gemma replies aloud and the microphone opens again automatically.
+
+Tap **Pause** to stop listening, **Resume** to continue, **Skip reply** to take the next turn, or **End** to return to text. Switching away from the app ends active voice chat. If you declined microphone access, enable it under Android Settings → Apps → Lattice Lite → Permissions.
+
+Voice works in airplane mode after Gemma setup. The app processes audio in memory on your phone. It never uploads or saves recordings. Transcripts follow the same history and automatic memory settings as typed messages. Use **Temporary chat** to skip both. Recognition can make mistakes, so review saved details in **Memory**. Voice chat currently supports English and one speaking voice.
 
 ## Automatic memory on Android
 
@@ -125,4 +136,4 @@ For static hosting, upload the contents of `dist/` to an HTTPS site that serves 
 
 Lattice Lite adapts [FreeLattice’s provider configuration](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/app.html) and [Harmonia’s continuity and letter design](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/modules/continuity.js). Thanks to Kirk Patrick Miller (Chaos2Cured), Harmonia, and the Fractal Family.
 
-[MIT license](LICENSE) · [FreeLattice MIT notice](LICENSE-FreeLattice)
+[MIT source license](LICENSE) · [FreeLattice MIT notice](LICENSE-FreeLattice) · [Android speech components and distribution terms](android/voice/NOTICE.md)
