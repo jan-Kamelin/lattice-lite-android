@@ -27,6 +27,8 @@ declare global {
   interface Window {
     LatticeAndroid?: {
       state(): string
+      readMemory?(key: string): string | null
+      writeMemory?(key: string, value: string): boolean
       choose(id: string): string
       pause(): void
       remove(id: string): void

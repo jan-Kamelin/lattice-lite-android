@@ -199,6 +199,17 @@ public final class MainActivity extends Activity implements ChatService.Client {
     }
 
     public final class Bridge {
+        private final MemoryFiles memoryFiles = new MemoryFiles(getFilesDir());
+
+        @JavascriptInterface public String readMemory(String key) {
+            try { return memoryFiles.read(key); }
+            catch (IOException | RuntimeException failed) { return null; }
+        }
+        @JavascriptInterface public boolean writeMemory(String key, String value) {
+            try { memoryFiles.write(key, value); return true; }
+            catch (IOException | RuntimeException failed) { return false; }
+        }
+
         @JavascriptInterface public void backgroundVoice(boolean enabled) {
             store.prefs.edit().putBoolean("backgroundVoice", enabled).apply();
         }

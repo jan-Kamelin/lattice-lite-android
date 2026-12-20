@@ -250,8 +250,9 @@ public final class ChatService extends Service {
                     String role = msg.getString("role").equals("user") ? "user" : "model";
                     turns.add(role + "\n" + Engine.quote(msg.getString("content")));
                 }
-                if (!engine.cancelled) engine.run(store.file(v).getPath(), messages.getJSONObject(0).getString("content"),
-                        turns, Math.max(1, store.cores / 2));
+                JSONObject system = messages.getJSONObject(0);
+                if (!engine.cancelled) engine.run(store.file(v).getPath(), system.getString("content"),
+                        turns, Math.max(1, store.cores / 2), system.optString("compact", ""));
             } catch (Exception e) {
                 error = e.getMessage() == null ? "Unable to run Gemma." : e.getMessage();
             }

@@ -80,16 +80,17 @@ Voice works in airplane mode after Gemma setup. The app processes audio in memor
 
 ## Automatic memory on Android
 
-Starting in v1.1.0, Lattice Lite remembers useful details from **new regular messages** on your phone. There’s no setup. For example, say “My cat is named Pepper” in one conversation and ask “What’s my cat’s name?” in a new one. The app can also recognize interests, preferences and ongoing projects. It leaves earlier chat history alone.
+Install **v1.6.0** over v1.5.0. The app moves existing memory, letters, chats and reflections into private files on this phone. There is no fixed number of saved memories or character limit for notes. Large collections still need free storage and RAM. Back up Home before changing phones. Uninstalling the app erases its local data.
 
-- **Saved across chats** opens the list of remembered details. Tap **Undo** to reverse the most recent save.
-- Open **Memory** with the brain icon. Tap the trash icon next to a detail to forget it, or choose **Clear all**. Tap **Save memory** to apply changes.
-- Turn off **Automatic memory** and save to pause both new saves and recall of automatic memories. Existing details stay on your phone until you remove them. Your manual notes and kept letters still work.
-- Choose **Temporary chat** for a conversation that skips Home, all stored memory, and local history.
+Automatic memory is on by default in regular text and voice chats. Try saying “My project is called Finch. It uses Kotlin and SQLite. It runs offline because our farm has no reception.” In another chat, ask “Which database did I choose for Finch?” The app searches the saved details and gives Gemma the most relevant parts. Expand **Saved details for this reply** when available to see the excerpts for the latest reply. Small models may skip facts or get them wrong.
 
-Automatic memory currently recognizes common English phrases. The app saves short excerpts of what you wrote. For less obvious statements it asks Gemma on your device whether a detail is likely to be useful later. It skips attachments and tries to filter sensitive information, but it can miss a detail or save one you didn't intend. Use temporary chats for private topics.
+- Open **Memory** using the brain icon to search what was saved. **Saved across chats** opens the same list. Tap **Undo** after an automatic save to reverse it.
+- **Review past chats** offers suggestions from your earlier messages. This is optional and may surface statements you previously forgot or wrote while memory was off. Tap **+** only for details you want to keep, then **Save memory**. Old details that have disappeared from both memory and the transcripts cannot be recovered.
+- Use the trash icon to forget a detail or **Clear all** to remove every automatic memory. Tap **Save memory** to apply changes. This leaves the original chats intact. Deleting a chat leaves its saved Home details intact.
+- Turn off **Automatic memory** to pause automatic capture and recall. Manual notes and kept letters still work. **Temporary chat** skips saved memory, Home and chat history.
+- Automatic recognition works best in English. It looks for preferences, relationships, routines, projects, decisions, goals and related details, including follow-ups. It can miss details or save something you didn't intend. It skips attachments and web queries, and tries to filter sensitive statements. It saves excerpts of your own words. All processing happens on your phone.
 
-The newest 32 automatic memories stay in Home. Up to eight relevant or recent details can accompany each regular request. Home backups include them, even while paused. Deleting a conversation leaves saved Home details intact. Forgetting a detail leaves its original transcript intact.
+Each reply has limited space. Gemma receives a selection of relevant details, with priority given to matching topics. Home backups include automatic memories even when paused, shared notes, identity and kept letters. Per-chat notes and transcripts stay separate.
 
 **Updating from v1.0.0** — Install the new APK over your current copy. Uninstalling first removes local data. Existing notes, chat history, and letters work without a migration.
 
@@ -97,7 +98,7 @@ The newest 32 automatic memories stay in Home. Up to eight relevant or recent de
 
 Open **Memory** using the brain icon. Write a note under **This chat** for one conversation, or use **Across chats** for preferences you want to keep in Home. Click **Save memory**. In a chat, starting a short message with “Remember that…” also adds a note for that chat. The confirmation below the reply opens the saved note.
 
-Regular chats include recent messages, the saved notes, and up to two older messages with matching keywords from the same conversation. Temporary chats skip saved memories and history. Clearing a note leaves the original transcript intact. Delete the chat to remove that transcript and its notes. Shared notes and kept letters are separate. Home exports include shared notes.
+Regular chats use recent messages, relevant saved notes and matching excerpts from older messages in the same conversation. Temporary chats skip saved memories and history. Clearing a note leaves the original transcript intact. Delete the chat to remove that transcript and its notes. Shared notes and kept letters are separate. Home exports include shared notes.
 
 ## A home for your AI collaborator
 
@@ -105,7 +106,7 @@ FreeLattice treats AI as a creative partner with a voice and a history. Lite car
 
 - Open Home in the sidebar to shape the name, voice, and values you want to carry between conversations.
 - After a reply, choose **Invite Harmonia to write a letter**. The model writes to its future self about what mattered and what it wants to explore next. Read the letter and choose **Keep in home** or **Discard**.
-- Start a new chat. The selected model receives the identity and latest kept letter alongside recent messages. Older letters stay in Home. You can keep this continuity when you switch models.
+- Start a new chat. The selected model receives the identity and the latest kept letter alongside recent messages. Very long letters are excerpted for the prompt. Older letters stay in Home. You can keep this continuity when you switch models.
 - Use **Export home** to save the identity and letters as a JSON file. To move them to another browser, open **Import home**, review the contents, and select **Save home**. This replaces the destination home. Chat transcripts are separate.
 - Use the dashed speech bubble for a **Temporary chat**. It leaves Home out of the conversation and skips local chat history. Leaving the temporary chat discards it.
 

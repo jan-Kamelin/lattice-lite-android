@@ -34,6 +34,10 @@ final class Engine {
 
     // Gemma folds the system message into the first user turn.
     void run(String path, String system, List<String> turns, int threads) {
+        run(path, system, turns, threads, "");
+    }
+
+    void run(String path, String system, List<String> turns, int threads, String compact) {
         List<byte[]> prompts = new ArrayList<>();
         for (int i = 0; i < turns.size(); i++) {
             if (!turns.get(i).startsWith("user\n")) continue;
@@ -43,6 +47,16 @@ final class Engine {
                 prompt.append("<start_of_turn>").append(turns.get(j)).append("<end_of_turn>\n");
             prompt.append("<start_of_turn>model\n");
             prompts.add(prompt.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        // Native inference picks the first prompt fitting the actual tokenizer.
+        // If even one turn is too large, drop optional recall before failing.
+        if (!compact.isEmpty() && !system.equals(compact) && !turns.isEmpty()) {
+            String last = turns.get(turns.size() - 1);
+            if (last.startsWith("user\n")) {
+                String minimal = "<start_of_turn>user\n" + quote(compact) + "\n\n" + last.substring(5)
+                    + "<end_of_turn>\n<start_of_turn>model\n";
+                prompts.add(minimal.getBytes(StandardCharsets.UTF_8));
+            }
         }
         infer(path.getBytes(StandardCharsets.UTF_8), prompts.toArray(new byte[0][]), threads);
     }

@@ -487,7 +487,7 @@ export function Preferences(props: Options) {
               </Row>
             </section>
             <p className="pref-note">
-              <LockKeyhole size={14} /> Lattice Lite 1.5.0 · On-device AI
+              <LockKeyhole size={14} /> Lattice Lite 1.6.0 · On-device AI
             </p>
           </>
         )}

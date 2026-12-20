@@ -4,16 +4,19 @@ import { Download, Mail, Trash2, Upload } from 'lucide-react'
 import { parseHome, type Home } from './continuity'
 
 export function HomePanel({
+  error: storageError,
   home,
   save,
   write,
   enabled,
 }: {
+  error?: string
   home: Home
   save: (h: Home) => void
   write: () => void
   enabled: boolean
 }) {
+  const [showFacts, revealFacts] = useState(false)
   const [draft, setDraft] = useState(home)
   const file = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
@@ -31,13 +34,12 @@ export function HomePanel({
   async function restore(doc?: File) {
     if (!doc) return
     try {
-      if (doc.size > 5_000_000) throw new Error()
       setDraft(parseHome(await doc.text()))
       setError(
         'Review this backup before saving. It will replace the current identity, memories and letters.',
       )
     } catch {
-      setError('Choose a valid Lattice Lite home backup under 5 MB.')
+      setError('Couldn’t open this backup. Check the Home file and available memory.')
     }
   }
   return (
@@ -72,20 +74,17 @@ export function HomePanel({
         />
       </label>
       {!!draft.learned?.length && (
-        <details>
+        <details onToggle={(e) => revealFacts(e.currentTarget.open)}>
           <summary>Automatic memories · {draft.learned.length}</summary>
-          <ul>
-            {draft.learned.map((fact, i) => (
-              <li key={i}>{fact}</li>
-            ))}
-          </ul>
+          <ul>{showFacts && draft.learned.map((fact, i) => <li key={i}>{fact}</li>)}</ul>
           <p>Included when you export Home. Manage them in Memory.</p>
         </details>
       )}
       <h3>Lattice Letters</h3>
       <p>
         Invite {draft.name} to write to a future self after a reply. You can read each letter before
-        keeping it. The selected model receives the identity and newest letter with each regular message.
+        keeping it. The selected model receives the identity and an excerpt from the newest letter with
+        each regular message.
       </p>
       {enabled && draft === home && (
         <button className="secondary" type="button" onClick={write}>
@@ -130,6 +129,11 @@ export function HomePanel({
           }}
         />
       </div>
+      {storageError === 'home' && (
+        <p className="warning" role="alert">
+          Couldn’t save Home. Check available storage and try again.
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       <button className="primary" disabled={!draft.name.trim() || !draft.voice.trim()}>
         Save home

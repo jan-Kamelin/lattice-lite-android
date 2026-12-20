@@ -32,7 +32,7 @@ import {
   type Message,
   type Source,
 } from './chat'
-import { initialHome, letterRequest } from './continuity'
+import { identity, initialHome, letterRequest } from './continuity'
 import { Settings } from './Settings'
 import { HomePanel } from './HomePanel'
 import { VoiceChat } from './VoiceChat'
@@ -45,7 +45,8 @@ import { useTrust } from './useTrust'
 import { Gemma } from './Gemma'
 import { MemoryPanel } from './MemoryPanel'
 import { remember, withMemory } from './memory'
-import { addFacts, candidates, reviewPrompt } from './automatic'
+import { addFacts, candidates, recentSubject, reviewPrompt } from './automatic'
+import { read, write, storageWarnings } from './storage'
 import { android, device, nativeChat, reviewStatement } from './native'
 
 const ideas = [
@@ -56,13 +57,6 @@ const ideas = [
 ]
 const narrow = window.matchMedia('(max-width: 760px)')
 const fresh = (): Chat => ({ id: crypto.randomUUID(), title: '', messages: [] })
-function read<T>(key: string, fallback: T): T {
-  try {
-    return JSON.parse(localStorage.getItem('lite.' + key) ?? 'null') ?? fallback
-  } catch {
-    return fallback
-  }
-}
 function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -124,7 +118,7 @@ function App() {
   const [draft, setDraft] = useState('')
   const [status, setStatus] = useState('')
   const [error, fail] = useState('')
-  const [storageError, storageFail] = useState<string>()
+  const [storageError, storageFail] = useState<string | undefined>(() => [...storageWarnings][0])
   const [answer, stream] = useState('')
   const [download, askDownload] = useState(false)
   const [letter, setLetter] = useState('')
@@ -133,6 +127,7 @@ function App() {
   const [autoEnabled, setAutoEnabled] = useState(() => read('autoEnabled', true))
   const [beforeLearning, setBeforeLearning] = useState<string[] | null>(null)
   const automatic = !!android && autoEnabled && !temporary
+  const [recalled, setRecalled] = useState<string[]>([])
   const [remembered, setRemembered] = useState(false)
   const job = useRef<AbortController | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -147,25 +142,27 @@ function App() {
 
   function save(key: string, data: unknown) {
     try {
-      localStorage.setItem('lite.' + key, JSON.stringify(data))
-      if (key === storageError) storageFail(undefined)
+      write(key, data)
+      if (key === storageError) storageFail([...storageWarnings][0])
       return true
     } catch {
+      storageWarnings.add(key)
       storageFail(key)
       return false
     }
   }
   function updateHistory(next: Chat[]) {
     setHistory(next)
-    save('history', next)
+    return save('history', next)
   }
   function record(next: Chat) {
     setChat(next)
-    if (!temporary) updateHistory([next, ...history.filter((h) => h.id !== next.id)])
+    return temporary || updateHistory([next, ...history.filter((h) => h.id !== next.id)])
   }
   function switchChat(next = fresh(), temp = false) {
     if (busy) return
     setChat(next)
+    setRecalled([])
     setTemporary(temp)
     setBeforeLearning(null)
     setRemembered(false)
@@ -209,8 +206,11 @@ function App() {
     const refreshing = web && messages.length < chat.messages.length
     const writing = mode === 'letter'
     const incoming = !writing && messages.length > chat.messages.length ? messages.at(-1) : undefined
-    const { direct, review } = automatic && incoming ? candidates(incoming) : { direct: [], review: '' }
     const original = home.learned ?? []
+    const { direct, review } =
+      automatic && incoming
+        ? candidates(incoming, recentSubject(chat.messages, original))
+        : { direct: [], review: '' }
     const facts = addFacts(original, direct)
     function learn(learned: string[]) {
       if (learned === original) return
@@ -251,6 +251,7 @@ function App() {
     } else record(next)
     setStatus(web ? 'Searching the web with Exa…' : 'Thinking…')
     let sources: Source[] | undefined
+    if (!writing) setRecalled([])
     let result = ''
     let replyToken = ''
     const append = (delta: string) => {
@@ -260,22 +261,32 @@ function App() {
       else stream(result)
     }
     try {
+      const trust =
+        android && !temporary && !writing
+          ? relationship.prepare(messages.at(-1)!.content, messages.slice(0, -1))
+          : null
+      let guidance = trust?.context ?? ''
+      if (mode === 'voice')
+        guidance +=
+          '\nThis is a spoken conversation. Answer in one or two short sentences in plain English, without Markdown.'
       const turns = context(
         writing ? [...messages, letterRequest] : messages,
         local ? 6500 : 24000,
-        withMemory(temporary ? undefined : { ...home, learned: facts }, next, messages, automatic),
+        withMemory(
+          temporary ? undefined : { ...home, learned: facts },
+          next,
+          messages,
+          automatic,
+          guidance,
+          writing ? undefined : setRecalled,
+        ),
       )
       if (android) {
-        const trust =
-          !temporary && !writing
-            ? relationship.prepare(messages.at(-1)!.content, messages.slice(0, -1))
-            : null
-        if (trust) turns[0].content += trust.context
-        if (mode === 'voice')
-          turns[0].content +=
-            '\nThis is a spoken conversation. Answer in one or two short sentences in plain English, without Markdown.'
+        // Last resort for token-heavy text. Preserve voice and trust guidance.
+        const compact = identity(temporary ? undefined : { ...home, letters: [] }).content + guidance
+        const system = { ...turns[0], compact }
         replyToken = await nativeChat(
-          [turns[0], ...turns.slice(1).slice(-24)],
+          [system, ...turns.slice(1).slice(-24)],
           signal,
           append,
           mode,
@@ -377,7 +388,10 @@ function App() {
             if (save('dark', value)) setDark(value)
           }}
           setAutomatic={(value) => {
-            if (save('autoEnabled', value)) setAutoEnabled(value)
+            if (save('autoEnabled', value)) {
+              setAutoEnabled(value)
+              setRecalled([])
+            }
           }}
           open={(target) => {
             returnToSettings.current = true
@@ -532,7 +546,8 @@ function App() {
         </header>
         {storageError && (
           <p role="alert" className="warning">
-            Device storage unavailable or full. Recent changes may be lost on reload.
+            Couldn’t read or save {storageError}. Check free space and reopen the app. Recent changes may
+            be lost.
           </p>
         )}
         <div className={empty ? 'stage welcome' : 'stage'}>
@@ -607,6 +622,23 @@ function App() {
                         {status}
                       </small>
                     )}
+                    {automatic &&
+                      !busy &&
+                      !beforeLearning &&
+                      last?.role === 'assistant' &&
+                      recalled.length > 0 && (
+                        <details className="recall-details" key={chat.messages.length}>
+                          <summary>
+                            <Brain size={15} /> Saved details for this reply · {recalled.length}
+                          </summary>
+                          <ul>
+                            {recalled.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                          <button onClick={() => show('memory')}>Manage memory</button>
+                        </details>
+                      )}
                     {beforeLearning && !busy && automatic && (
                       <div className="learned" role="status">
                         <button onClick={() => show('memory')}>
@@ -618,6 +650,7 @@ function App() {
                             const updated = { ...home, learned: beforeLearning }
                             if (save('home', updated)) {
                               setHome(updated)
+                              setRecalled([])
                               setBeforeLearning(null)
                             }
                           }}
@@ -733,12 +766,15 @@ function App() {
       {panel === 'memory' && !temporary && (
         <Modal title="Memory" close={close}>
           <MemoryPanel
+            error={storageError}
+            history={history}
             current={chat.memory ?? ''}
             shared={home.memory ?? ''}
             enabled={autoEnabled}
             learned={home.learned ?? []}
             save={(memory, shared, enabled, learned) => {
               const updated = { ...home, memory: shared, learned }
+              if (!save('home', updated)) return
               if (android) {
                 save('autoEnabled', enabled)
                 setAutoEnabled(enabled)
@@ -749,12 +785,12 @@ function App() {
               )
                 relationship.contribution('save')
               setBeforeLearning(null)
+              setRecalled([])
               setHome(updated)
-              save('home', updated)
               const thread = { ...chat, memory }
-              if (thread.messages.length || memory || thread.title)
-                record({ ...thread, title: thread.title || 'New chat' })
-              else setChat(thread)
+              if (thread.messages.length || memory || thread.title) {
+                if (!record({ ...thread, title: thread.title || 'New chat' })) return
+              } else setChat(thread)
               setRemembered(false)
               close()
             }}
@@ -764,13 +800,15 @@ function App() {
       {panel === 'home' && (
         <Modal title={home.name + '’s home'} close={close}>
           <HomePanel
+            error={storageError}
             home={home}
             enabled={canWrite}
             write={() => generate(chat.messages, 'letter')}
             save={(next) => {
               setBeforeLearning(null)
+              setRecalled([])
+              if (!save('home', next)) return
               setHome(next)
-              save('home', next)
               close()
             }}
           />
@@ -780,24 +818,29 @@ function App() {
         <Modal title="Lattice Letter" close={close}>
           <div className="settings">
             {request}
+            {storageError === 'home' && (
+              <p className="warning" role="alert">
+                Couldn’t save Home. Check free space and try again.
+              </p>
+            )}
             {letter ? <div className="letter">{letter}</div> : status && <p role="status">{status}</p>}
             {error && <p className="warning">{error}</p>}
             {!busy && letter && !error && (
               <>
                 <p>
-                  Keeping this letter shares it with the selected model in future regular chats.{' '}
-                  {letter.length > 2000 && 'This letter is too long. Try again for a shorter one.'}
+                  Keeping this letter shares relevant passages with the selected model in future regular
+                  chats.
                 </p>
                 <button
                   className="primary"
-                  disabled={letter.length > 2000}
                   onClick={() => {
                     const next = {
                       ...home,
                       letters: [{ text: letter, written: new Date().toISOString() }, ...home.letters],
                     }
+                    if (!save('home', next)) return
                     setHome(next)
-                    if (save('home', next)) relationship.contribution('letter')
+                    relationship.contribution('letter')
                     close()
                   }}
                 >

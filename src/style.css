@@ -239,3 +239,17 @@ h2 { font-size: 20px; letter-spacing: -.5px; font-weight: 610; }
   .with-web .voice-start { padding: 0 10px; }
   .with-web { gap: 4px; }
 }
+
+.past-review { color: var(--accent); font-size: 13px; min-height: 40px; font-weight: 560; }
+.find-memory { position:relative; margin: 6px 0 10px; }
+.find-memory svg { position:absolute; color:var(--muted); top:12px; left:11px; }
+.find-memory input { background: var(--bg); padding: 7px 9px 7px 34px; min-height: 40px; font-size: 16px; }
+.auto-settings .memory-list { max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
+.auto-settings .memory-list li { gap: 8px; }
+.auto-settings .review-tip { font-size: 13px; margin-bottom: 12px; }
+.memory-list .icon { width: 40px; height: 40px; }
+.memory-list .lucide-plus { color: var(--accent); }
+.recall-details { margin: -14px 0 0 30px; color: var(--text); font-size: 13px; }
+.recall-details summary, .recall-details button { color: var(--accent); }
+.recall-details ul { padding: 12px 12px 12px 28px; margin: 8px 0; background: var(--side); border-radius: 14px; max-height: 28dvh; overflow: auto; }
+.recall-details button { padding: 5px 0; }

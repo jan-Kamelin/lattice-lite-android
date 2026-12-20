@@ -1,6 +1,6 @@
 # Lattice Lite for Android
 
-The app bundles the React chat interface in an Android WebView. The WebView can load only packaged assets. Java manages downloads in private storage. A native ARM64 llama.cpp library runs Gemma on CPU. Chat transcripts and saved notes use the app's local WebView storage. Uninstalling the app or clearing its data removes local files and memory.
+The app bundles the React chat interface in an Android WebView. The WebView can load only packaged assets. Java manages downloads in private storage. A native ARM64 llama.cpp library runs Gemma on CPU. Chat transcripts and saved notes use app-private files. Uninstalling the app or clearing its data removes local files and memory.
 
 ## Optional web search
 
@@ -36,7 +36,7 @@ The highest level meeting **both** thresholds wins. The score uses the highest t
 
 Lite awards 25 local LP on setup, 5 times the UTC daily streak (multiplier capped at seven), a one-time 50 and 200 LP at seven and thirty consecutive days, one LP per ten continuous minutes visible in regular mode, one per completed new exchange and three extra for the first exchange of the UTC day. Regenerations, failures, canceled generations, letters, memory reviews and trust reflections earn no exchange points. In place of the larger app’s Vault, Core and Science Garden, Lite counts explicit memory saves and letters kept in Home. Auto-extracted memories never count. LP have no monetary value or external wallet.
 
-The general-chat pattern check uses up to 20 preceding messages, intensity (40%), topic shift (35%) and rhythm (25%). A major shift restarts the reflection counter and asks Gemma to clarify intent. Age, contributions and LP persist. Once enabled, local reflections run in the same inference slot as chat, with only aggregate counts and rank as input. The 20 most recent notes are retained. Optional reflection or memory review can add a short delay before spoken playback.
+The general-chat pattern check uses up to 20 preceding messages, intensity (40%), topic shift (35%) and rhythm (25%). A major shift restarts the reflection counter and asks Gemma to clarify intent. Age, contributions and LP persist. Once enabled, local reflections run in the same inference slot as chat, with only aggregate counts and rank as input. Reflections remain on the phone until cleared. Optional reflection or memory review can add a short delay before spoken playback.
 
 The app keeps a local SHA-256 chain of daily counter snapshots in `lite.trust`, with no message text, recordings or external time service. Verification failures pause tracking at Seed. A confirmed restart in trust details clears the affected record and reflections while preserving Home, memory and chats. This integrity check cannot independently attest to the phone’s clock or protect against a device owner rewriting all app storage. The stats are separate from Home exports and never leave the device through the app.
 
@@ -58,9 +58,21 @@ The APK includes the model files. The first voice session extracts them into app
 
 ## Automatic memory
 
-The Android UI processes new user messages in regular conversations. Common English first-person statements are saved locally. For other eligible statements, the current Gemma model can review one short candidate after answering. Only a positive verdict allows that original excerpt to enter memory. The model cannot insert its own prose as a memory. No separate model or online service is required.
+Starting with v1.6.0, the Android bridge stores Home, history and reflections as separate UTF-8 snapshots under the app's private files directory. A write syncs a sibling file, then renames it atomically. Migration verifies the new data before deleting the corresponding WebView copy. A failed read prevents overwriting that collection. Preferences and trust checkpoints still use WebView storage. The standalone browser version uses browser storage and its quotas.
 
-The app keeps up to 32 excerpts of 160 characters each in the optional `learned` field of Home. The most relevant and recent entries share a budget of 600 characters per request. Home files from v1.0.0 remain readable. The device-level switch pauses both automatic capture and retrieval independently of manual notes. Temporary conversations use neither.
+There is no fixed count or character cap for stored facts or manual notes. Space for a replacement file and enough memory to process a snapshot are required. A large collection may slow startup and saves. Home JSON imports still validate types and identity fields. The bridge never sends this data to a server.
+
+The app identifies statements in new regular text and voice turns, groups connected details, and can ask local Gemma to review one ambiguous candidate. It stores original user excerpts. The app excludes web queries, attachments and temporary conversations from automatic capture. The optional review of old transcripts suggests user statements for explicit approval. It does not run automatically.
+
+Retrieval searches chunks across all saved facts, shared notes, conversation notes and earlier messages from this chat. It considers topic overlap, common synonyms, term rarity and follow-up context. Up to about 3,600 characters of selected excerpts accompany a typical question. A long question leaves less room. When even the shortest history exceeds the token window, the runtime tries the question with compact identity and voice or trust guidance. This has no effect on saved data. Web search still sends only the selected typed question to Exa.
+
+Run the Android storage checks from the repository root with a JDK.
+
+```sh
+mkdir -p android/build/classes
+javac --release 11 -d android/build/classes android/src/app/latticelite/MemoryFiles.java android/tests/MemoryFilesSmoke.java
+java -cp android/build/classes app.latticelite.MemoryFilesSmoke
+```
 
 ## Model choice
 

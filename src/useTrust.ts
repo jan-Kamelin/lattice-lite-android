@@ -4,12 +4,14 @@ import { nativeChat, android } from './native'
 import type { Message } from './chat'
 import { mismatch, trustContext } from './trustSense'
 
-const reflectionKey = 'lite.trustReflections'
+import { read, write } from './storage'
+
+const reflectionKey = 'trustReflections'
 function loadReflections(): Reflection[] {
   if (!android) return []
   try {
-    const data = JSON.parse(localStorage.getItem(reflectionKey) ?? '[]')
-    return Array.isArray(data) ? data.filter((r) => typeof r?.text === 'string').slice(-20) : []
+    const data = read<Reflection[]>(reflectionKey, [])
+    return Array.isArray(data) ? data.filter((r) => typeof r?.text === 'string') : []
   } catch {
     return []
   }
@@ -49,7 +51,7 @@ export function useTrust(active: boolean) {
   }, [active, store])
 
   function saveReflections(next: Reflection[]) {
-    localStorage.setItem(reflectionKey, JSON.stringify(next))
+    write(reflectionKey, next)
     setReflections(next)
   }
   function prepare(text: string, history: Message[]) {
@@ -107,12 +109,10 @@ export function useTrust(active: boolean) {
         'reflection',
       )
       if (!signal.aborted && text.trim())
-        saveReflections(
-          [
-            ...reflections,
-            { text: text.trim().slice(0, 480), rank: level.rank, date: Date.now() },
-          ].slice(-20),
-        )
+        saveReflections([
+          ...reflections,
+          { text: text.trim().slice(0, 480), rank: level.rank, date: Date.now() },
+        ])
     } catch {
       /* Optional journaling must never replace a completed answer. */
     } finally {
