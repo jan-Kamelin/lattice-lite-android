@@ -2,19 +2,44 @@
 
 The app bundles the React chat interface in an Android WebView. The WebView can load only packaged assets. Java manages downloads in private storage. A native ARM64 llama.cpp library runs Gemma on CPU. Chat transcripts and saved notes use the app's local WebView storage. Uninstalling the app or clearing its data removes local files and memory.
 
+## Local trust and settings
+
+The Android client adapts the [FreeLattice scoring and safety module](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/docs/modules/fractal-safety.js), [wallet](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/docs/app.html#L58858) and [chat rewards](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/docs/app.html#L60936) under the included MIT notice.
+
+| Level | Full days | LP | Time confidence |
+| --- | ---: | ---: | ---: |
+| Seed | 0 | 0 | 50% |
+| Sprout | 7 | 10 | 75% |
+| Growing | 30 | 50 | 90% |
+| Bloom | 90 | 100 | 95% |
+| Spark | 180 | 250 | 99% |
+| Flame | 365 | 500 | 99.9% |
+| Radiant | 730 | 1000 | 99.99% |
+| Eternal | 1095 | 2000 | 99.999% |
+
+The highest level meeting **both** thresholds wins. The score uses the highest time confidence reached by age alone. Its formula is `0.5 × time + 0.3 × min(1, contributions / 50) + 0.2 × min(1, streak / 30)`. Confidence is a fixed weight in this formula.
+
+Lite awards 25 local LP on setup, 5 times the UTC daily streak (multiplier capped at seven), a one-time 50 and 200 LP at seven and thirty consecutive days, one LP per ten continuous minutes visible in regular mode, one per completed new exchange and three extra for the first exchange of the UTC day. Regenerations, failures, canceled generations, letters, memory reviews and trust reflections earn no exchange points. In place of the larger app’s Vault, Core and Science Garden, Lite counts explicit memory saves and letters kept in Home. Auto-extracted memories never count. LP have no monetary value or external wallet.
+
+The general-chat pattern check uses up to 20 preceding messages, intensity (40%), topic shift (35%) and rhythm (25%). A major shift restarts the reflection counter and asks Gemma to clarify intent. Age, contributions and LP persist. Once enabled, local reflections run in the same inference slot as chat, with only aggregate counts and rank as input. The 20 most recent notes are retained. Optional reflection or memory review can add a short delay before spoken playback.
+
+The app keeps a local SHA-256 chain of daily counter snapshots in `lite.trust`, with no message text, recordings or external time service. Verification failures pause tracking at Seed. A confirmed restart in trust details clears the affected record and reflections while preserving Home, memory and chats. This integrity check cannot independently attest to the phone’s clock or protect against a device owner rewriting all app storage. The stats are separate from Home exports and never leave the device through the app.
+
+Run `npm test` for tier boundaries, score components, streaks, rewards, pattern changes and checkpoint integrity. The interface suite also covers settings persistence, temporary chat isolation, reflection generation and recovery.
+
 ## Background conversations
 
 MainActivity binds to ChatService when the UI is created and stays bound when another app comes forward. A user-initiated typed reply starts an Android foreground service for local inference (specialUse on Android 14+). A voice chat starts a microphone and media playback foreground service with runtime microphone access while the app is visible. Subsequent voice turns reuse that session. Pause, End, errors and activity teardown release the microphone. The service does not restart after termination.
 
 Active conversations use a low-importance notification. A separate Replies channel delivers a generic completion alert only for successful, nonempty typed answers when the app is away. Android 13+ asks once for notification permission. A normal chat’s ID lets the app reopen its history after a cold start. Temporary chats omit that ID. Letters, voice turns and optional memory checks never issue ready alerts.
 
-The WebView still coordinates history, memory and the next voice turn. After native inference, the app acknowledges the reply when it has updated the transcript. A 15-second fallback prevents the foreground service from getting stuck if the renderer stalls. Each completion and voice notification action is scoped to its session.
+The WebView still coordinates history, memory and the next voice turn. After native inference, the app acknowledges the reply when it has updated the transcript. A 30-second fallback prevents the foreground service from getting stuck if the renderer stalls. Each completion and voice notification action is scoped to its session.
 
 ## Offline voice
 
 The Android bridge captures 16 kHz mono PCM through AudioRecord and runs streaming Kroko ASR through sherpa-onnx. A pause of about one second ends a spoken turn. An idle microphone times out after about 20 seconds and a single turn is limited to about 45 seconds. Recognition stops before Gemma runs. The same chat, Home, memory and temporary chat logic handles the transcript. Piper synthesizes short chunks locally for AudioTrack. Listening resumes after playback. No system speech provider, network speech API, or separate voice download is involved.
 
-The APK includes the model files. The first voice session extracts them into app-private storage. A single worker owns native speech resources. Per-turn IDs and cancellation checks discard late events. Switching apps keeps an active call running. If memory is tight, try a smaller Gemma.
+The APK includes the model files. The first voice session extracts them into app-private storage. A single worker owns native speech resources. Per-turn IDs and cancellation checks discard late events. Switching apps keeps an active call running unless Background voice is disabled in Settings. If memory is tight, try a smaller Gemma.
 
 ## Automatic memory
 

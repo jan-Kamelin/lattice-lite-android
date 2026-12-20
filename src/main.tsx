@@ -31,6 +31,8 @@ import { Composer } from './Composer'
 import { Reply } from './Reply'
 import { Wave } from './Wave'
 import './style.css'
+import { Preferences } from './Preferences'
+import { useTrust } from './useTrust'
 import { Gemma } from './Gemma'
 import { MemoryPanel } from './MemoryPanel'
 import { remember, withMemory } from './memory'
@@ -89,7 +91,7 @@ function App() {
     return state.models.find((m) => m.id === state.active)?.label || ''
   })
   const [panel, show] = useState<
-    'memory' | 'home' | 'settings' | 'search' | 'edit' | 'letter' | 'voice' | null
+    'memory' | 'home' | 'settings' | 'models' | 'search' | 'edit' | 'letter' | 'voice' | null
   >(null)
   const [query, search] = useState('')
   const [edit, setEdit] = useState<Chat>()
@@ -99,6 +101,9 @@ function App() {
     return history.find((item) => item.id === id) ?? fresh()
   })
   const [temporary, setTemporary] = useState(false)
+  const relationship = useTrust(!!android && !!modelLabel && !temporary)
+  const [fontSize, setFontSize] = useState(() => read('fontSize', 16))
+  const returnToSettings = useRef(false)
   const [home, setHome] = useState(() => read('home', initialHome))
   const [config, configure] = useState<Connection>(() =>
     read('connection', {
@@ -168,7 +173,8 @@ function App() {
       askDownload(false)
       setLetter('')
     }
-    show(null)
+    show(returnToSettings.current ? 'settings' : null)
+    returnToSettings.current = false
   }
   function settings() {
     if (!busy) {
@@ -222,6 +228,7 @@ function App() {
     if (writing) {
       setLetter('')
       openDrawer(false)
+      returnToSettings.current = false
       show('letter')
     } else record(next)
     setStatus('Thinking…')
@@ -240,6 +247,11 @@ function App() {
         withMemory(temporary ? undefined : { ...home, learned: facts }, next, messages, automatic),
       )
       if (android) {
+        const trust =
+          !temporary && !writing
+            ? relationship.prepare(messages.at(-1)!.content, messages.slice(0, -1))
+            : null
+        if (trust) turns[0].content += trust.context
         if (mode === 'voice')
           turns[0].content +=
             '\nThis is a spoken conversation. Answer in one or two short sentences in plain English, without Markdown.'
@@ -250,6 +262,10 @@ function App() {
           mode,
           mode === 'reply' && !temporary ? next.id : '',
         )
+        if (trust && incoming && result.trim() && !signal.aborted) {
+          if (memory !== previous) relationship.contribution('save')
+          await relationship.exchanged(mode === 'voice', trust.change, signal, setStatus)
+        }
         if (review && result.trim() && !signal.aborted && !facts.includes(review)) {
           setStatus('Checking memory…')
           if (await reviewStatement(reviewPrompt(review), signal)) learn(addFacts(facts, [review]))
@@ -298,7 +314,7 @@ function App() {
 
   useEffect(() => android?.theme(dark), [dark])
   useEffect(() => {
-    if (!android || !modelLabel || panel === 'settings') return
+    if (!android || !modelLabel || panel === 'settings' || panel === 'models') return
     window.latticeBack = () => {
       if (panel) close()
       else if (drawer) openDrawer(false)
@@ -310,13 +326,44 @@ function App() {
       delete window.latticeBack
     }
   })
-  if (android && (!modelLabel || panel === 'settings'))
+  if (android && modelLabel && panel === 'settings')
+    return (
+      <div className={'app ' + (dark ? 'dark' : '')}>
+        <Preferences
+          name={home.name}
+          temporary={temporary}
+          relationship={relationship}
+          dark={dark}
+          fontSize={fontSize}
+          automatic={autoEnabled}
+          facts={home.learned?.length ?? 0}
+          setSize={(size) => {
+            if (save('fontSize', size)) setFontSize(size)
+          }}
+          setDark={(value) => {
+            if (save('dark', value)) setDark(value)
+          }}
+          setAutomatic={(value) => {
+            if (save('autoEnabled', value)) setAutoEnabled(value)
+          }}
+          open={(target) => {
+            returnToSettings.current = true
+            show(target)
+          }}
+          close={() => {
+            show(null)
+            openDrawer(false)
+          }}
+        />
+      </div>
+    )
+  if (android && (!modelLabel || panel === 'models'))
     return (
       <div className={'app ' + (dark ? 'dark' : '')}>
         <Gemma
           finish={(label) => {
             setLabel(label)
-            show(null)
+            close()
             openDrawer(false)
             fail('')
           }}
@@ -347,6 +394,7 @@ function App() {
   const openMenu = () => (narrow.matches ? openDrawer(!drawer) : collapse(!collapsed))
   return (
     <div
+      style={android ? ({ '--chat-size': fontSize + 'px' } as React.CSSProperties) : undefined}
       className={`app ${dark ? 'dark' : ''} ${collapsed ? 'collapsed' : ''} ${drawer ? 'drawer' : ''}`}
     >
       {drawer && (
@@ -411,7 +459,7 @@ function App() {
           <button aria-label="Open sidebar" className="icon expand" onClick={openMenu}>
             <PanelLeft />
           </button>
-          <button className="model" disabled={busy} onClick={settings}>
+          <button className="model" disabled={busy} onClick={android ? () => show('models') : settings}>
             <span>{android ? 'Gemma 3 ' + modelLabel : config.model}</span>
             <small>{local ? 'Local' : providers[config.provider].name}</small>
             <ChevronDown size={16} />
@@ -513,7 +561,7 @@ function App() {
                         </div>
                       )
                     )}
-                    {status === 'Checking memory…' && (
+                    {(status === 'Checking memory…' || status === 'Reflecting on our chats…') && (
                       <small role="status" className="status">
                         {status}
                       </small>
@@ -646,6 +694,11 @@ function App() {
                 save('autoEnabled', enabled)
                 setAutoEnabled(enabled)
               }
+              if (
+                (memory && memory !== (chat.memory ?? '')) ||
+                (shared && shared !== (home.memory ?? ''))
+              )
+                relationship.contribution('save')
               setBeforeLearning(null)
               setHome(updated)
               save('home', updated)
@@ -695,7 +748,7 @@ function App() {
                       letters: [{ text: letter, written: new Date().toISOString() }, ...home.letters],
                     }
                     setHome(next)
-                    save('home', next)
+                    if (save('home', next)) relationship.contribution('letter')
                     close()
                   }}
                 >

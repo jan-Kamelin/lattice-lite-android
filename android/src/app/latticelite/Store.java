@@ -1,6 +1,10 @@
 package app.latticelite;
 
 import android.app.ActivityManager;
+import android.app.NotificationManager;
+import android.app.NotificationChannel;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import android.content.Context;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
@@ -9,12 +13,14 @@ import org.json.JSONObject;
 import java.io.File;
 
 final class Store {
+    private final Context app;
     final File folder;
     final SharedPreferences prefs;
     final ActivityManager manager;
     final int cores = Runtime.getRuntime().availableProcessors();
 
     Store(Context context) {
+        app = context.getApplicationContext();
         folder = context.getNoBackupFilesDir();
         prefs = context.getSharedPreferences("models", Context.MODE_PRIVATE);
         manager = context.getSystemService(ActivityManager.class);
@@ -51,7 +57,15 @@ final class Store {
                 .put("size", v.size).put("saved", saved(v)).put("installed", ready(v)).put("reason", reason));
         }
         Variant active = current(), busy = Transfer.running;
-        return new JSONObject().put("total", info.totalMem).put("free", info.availMem)
+        NotificationManager notifications = app.getSystemService(NotificationManager.class);
+        NotificationChannel replies = notifications.getNotificationChannel(ChatService.READY);
+        boolean alerts = notifications.areNotificationsEnabled() &&
+            (replies == null || replies.getImportance() != NotificationManager.IMPORTANCE_NONE);
+        return new JSONObject()
+            .put("notifications", alerts)
+            .put("microphone", app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            .put("backgroundVoice", prefs.getBoolean("backgroundVoice", true))
+            .put("total", info.totalMem).put("free", info.availMem)
             .put("disk", disk).put("cores", cores).put("models", models)
             .put("active", active == null ? "" : active.name())
             .put("best", best == null ? "" : best.name())

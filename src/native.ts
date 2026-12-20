@@ -13,6 +13,9 @@ export type Device = {
   free: number
   disk: number
   cores: number
+  notifications: boolean
+  microphone: boolean
+  backgroundVoice: boolean
   best: string
   active: string
   busy: string
@@ -28,6 +31,8 @@ declare global {
       pause(): void
       remove(id: string): void
       initialChat(): string
+      openSettings(section: string): void
+      backgroundVoice(enabled: boolean): void
       replyStored(token: string): void
       generate(json: string, mode: string, chatId: string): void
       stop(): void
@@ -50,7 +55,7 @@ export function nativeChat(
   turns: Turn[],
   signal: AbortSignal,
   append: (s: string) => void,
-  mode: 'voice' | 'reply' | 'letter' | 'review',
+  mode: 'voice' | 'reply' | 'letter' | 'review' | 'reflection',
   chatId = '',
 ) {
   return new Promise<string>((resolve, reject) => {

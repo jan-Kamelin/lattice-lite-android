@@ -26,6 +26,24 @@ Use Wi-Fi for large downloads. **Pause** preserves progress. To resume, reopen t
 
 For builds and device requirements, see the [Android guide](android/README.md).
 
+## Settings and trust
+
+Open the sidebar and tap **Settings**. The card at the top shows your current trust level, score, days together, LatticePoints (LP), streak and what is still needed for the next level. **View trust details** opens the score breakdown, all eight milestones, local activity, and your AI’s reflections.
+
+<p>
+  <img src="docs/Settings.png" alt="Settings with time and points toward the next level" width="260">
+  <img src="docs/Trust.png" alt="Trust score breakdown and local activity" width="260">
+</p>
+
+Trust follows [FreeLattice’s relationship model](https://github.com/Chaos2Cured/FreeLattice/blob/5747c486164aee9593856aefecebef3c94b74375/docs/modules/fractal-safety.js). Levels from **Seed** to **Eternal** need both elapsed time and LP. Your score combines time (50%), contributions (30%) and consistency (20%). For example, Sprout requires seven full days and 10 LP. Earning extra points on day one cannot skip the time requirement.
+
+- **Tracking starts on this phone** when a model is ready in v1.4.0. Older chats lack the dates needed to reconstruct visits, so upgrades keep your data and start trust at Seed. Switching Gemma models preserves trust.
+- **Regular text and voice** earn points. Keeping a Lattice Letter or saving a manual note counts as a contribution. Temporary conversations skip trust, history and memory.
+- **Local reflections** are on by default. Every 20 eligible exchanges, Gemma can write a short reflection using activity counts. In trust details you can read, pause or clear them. Only the latest reflection is used for future regular chats while enabled. Trust guides tone and clarifying questions. It never grants access to tools or permissions.
+- **Settings** also manages models and storage, Home and backups, automatic memory, background voice, Android notification and microphone settings, dark mode, and chat text size.
+
+These records stay on the device. Home backups exclude trust stats and reflections. Clearing app data or uninstalling removes them.
+
 ## Switch apps during a conversation
 
 On Android 13 and newer, allow notifications when prompted. You can also turn on **Replies** and **Active conversations** in Android Settings → Apps → Lattice Lite → Notifications.
@@ -34,7 +52,7 @@ On Android 13 and newer, allow notifications when prompted. You can also turn on
 - **Start a voice chat** in Lattice Lite and wait for **Listening**. Switch apps and keep talking. The ongoing notification shows when the AI is listening, thinking or speaking. Tap it to return, or tap **End voice chat** to stop the microphone and playback without reopening the app.
 - **The microphone listens** between spoken replies until you pause, end the call, or reach the idle timeout of about 20 seconds. Denying notifications hides the alerts and controls. You can always return to the app and tap **End**.
 
-Switching apps keeps the conversation active. Swiping Lattice Lite away, force-stopping it, another app taking the microphone or Android reclaiming memory can interrupt it. Temporary chats stay out of history and cannot be restored after the app closes.
+Background voice is on by default. Turn it off in Settings to end voice chat when you switch apps. Swiping Lattice Lite away, force-stopping it, another app taking the microphone or Android reclaiming memory can interrupt it. Temporary chats stay out of history and cannot be restored after the app closes.
 
 ## Talk hands-free on Android
 

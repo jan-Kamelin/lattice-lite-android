@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mic, MicOff, PhoneOff, RotateCcw, ShieldCheck, SkipForward } from 'lucide-react'
-import { android } from './native'
+import { android, device } from './native'
 import './voice.css'
 
 const labels = {
@@ -35,6 +35,7 @@ type Props = {
 
 export function VoiceChat(props: Props) {
   const { name, temporary, answer, close } = props
+  const [background] = useState(() => device().backgroundVoice !== false)
   const latest = useRef(props)
   latest.current = props
   const dialog = useRef<HTMLDialogElement>(null)
@@ -175,7 +176,9 @@ export function VoiceChat(props: Props) {
       <small>
         {phase === 'paused' || phase === 'error'
           ? 'Voice is paused. Your microphone is off.'
-          : 'Voice stays active when you switch apps.'}
+          : background
+            ? 'Voice stays active when you switch apps.'
+            : 'Switching apps will end voice chat.'}
         <br />
         {temporary
           ? 'Temporary · No history or memory'

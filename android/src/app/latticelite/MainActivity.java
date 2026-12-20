@@ -7,6 +7,7 @@ import android.content.*;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.*;
+import android.provider.Settings;
 import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
@@ -198,6 +199,25 @@ public final class MainActivity extends Activity implements ChatService.Client {
     }
 
     public final class Bridge {
+        @JavascriptInterface public void backgroundVoice(boolean enabled) {
+            store.prefs.edit().putBoolean("backgroundVoice", enabled).apply();
+        }
+        @JavascriptInterface public void openSettings(String section) {
+            runOnUiThread(() -> {
+                Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null));
+                Intent target = "notifications".equals(section)
+                    ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()) : details;
+                try { startActivity(target); }
+                catch (ActivityNotFoundException unavailable) {
+                    try { startActivity(details); }
+                    catch (ActivityNotFoundException ignored) {
+                        Toast.makeText(MainActivity.this, "Open Lattice Lite in Android Settings", Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
         @JavascriptInterface public String initialChat() { return initialChat == null ? "" : initialChat; }
         @JavascriptInterface public void listen(int turn, boolean start) {
             runOnUiThread(() -> MainActivity.this.listen(turn, start));

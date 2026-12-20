@@ -19,7 +19,8 @@ public final class ChatService extends Service {
         ChatService service() { return ChatService.this; }
     }
 
-    private static final String ACTIVE = "chat-running", READY = "reply-ready";
+    private static final String ACTIVE = "chat-running";
+    static final String READY = "reply-ready";
     private static final int ONGOING_ID = 10, READY_ID = 11;
     private static final String END = "app.latticelite.END_VOICE";
     static final String CHAT_ID = "app.latticelite.CHAT_ID";
@@ -66,6 +67,7 @@ public final class ChatService extends Service {
     void visible(boolean value) {
         session.visible(value);
         if (value) manager.cancel(READY_ID);
+        else if (session.voice() && !store.prefs.getBoolean("backgroundVoice", true)) endCall();
     }
 
     void detach(Client ui) {
@@ -150,9 +152,7 @@ public final class ChatService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && END.equals(intent.getAction()) &&
                 session.canEndVoice(intent.getLongExtra("session", -1))) {
-            int turn = voiceTurn;
-            endVoice();
-            if (client != null) client.voiceEvent(turn, "ended", "");
+            endCall();
         }
         if (!session.active()) stopSelf(startId);
         return START_NOT_STICKY;
@@ -175,6 +175,12 @@ public final class ChatService extends Service {
 
     void speak(int turn, String text) {
         if (session.voice() && turn == voiceTurn) voice.speak(turn, text);
+    }
+
+    private void endCall() {
+        int turn = voiceTurn;
+        endVoice();
+        if (client != null) client.voiceEvent(turn, "ended", "");
     }
 
     void endVoice() {
@@ -238,7 +244,7 @@ public final class ChatService extends Service {
                     if (!token.isEmpty()) {
                         pendingChat = chatId;
                         final String current = token;
-                        main.postDelayed(() -> replyStored(current), 15000);
+                        main.postDelayed(() -> replyStored(current), 30000);
                     } else finishSession();
                 }
                 ui.replyEvent(result.isEmpty() ? "done" : "error", result.isEmpty() ? token : result);
