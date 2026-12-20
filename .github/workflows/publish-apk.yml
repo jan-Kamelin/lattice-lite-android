@@ -1,0 +1,27 @@
+name: Publish signed Android APK
+on:
+  push:
+    branches: [release/apk-v1.1.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'jan-Kamelin/lattice-lite-android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify signed package and publish v1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: jan-Kamelin/lattice-lite-android
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 "https://github.com/$GH_REPO.git" "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- release
+          cd release
+          sha256sum --check Lattice-Lite.apk.sha256
+          echo '3442057010a0977799df3425208fb3c3ee77ee941fd452742d6f5e7b384e56a0  Lattice-Lite.apk' | sha256sum --check
+          gh release create v1.1.0 Lattice-Lite.apk Lattice-Lite.apk.sha256 \
+            --target 1c2287f7ded28982fa031c9dd045316f92b278de \
+            --title 'Lattice Lite for Android v1.1.0' --notes-file android-release.md
