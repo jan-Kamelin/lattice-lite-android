@@ -30,8 +30,8 @@ toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
     -L"$out/lib/arm64-v8a" -lsherpa-onnx-c-api -o "$out/lib/arm64-v8a/libvoice.so"
 "$toolchain/llvm-strip" --strip-unneeded "$out/lib/arm64-v8a/libvoice.so"
 aapt2 compile --dir res -o "$out/res.zip"
-aapt2 link -0 zip -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A "$out/assets" -o "$out/base.apk" "$out/res.zip"
-javac --release 11 -cp "$ANDROID_JAR" -d "$out/classes" src/app/latticelite/*.java
+aapt2 link --java "$out" -0 zip -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A "$out/assets" -o "$out/base.apk" "$out/res.zip"
+javac --release 11 -cp "$ANDROID_JAR" -d "$out/classes" "$out/app/latticelite/R.java" src/app/latticelite/*.java
 d8 --min-api 28 --lib "$ANDROID_JAR" --output "$out/dex" "$out"/classes/app/latticelite/*.class
 stripper="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 "$stripper" --strip-unneeded build/arm64/liblattice.so -o "$out/lib/arm64-v8a/liblattice.so"

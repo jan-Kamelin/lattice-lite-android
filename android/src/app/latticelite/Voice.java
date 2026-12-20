@@ -1,8 +1,8 @@
 package app.latticelite;
 
-import android.Manifest;
-import android.app.Activity;
-import android.content.pm.PackageManager;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.media.*;
 import android.os.SystemClock;
 import java.io.*;
@@ -15,47 +15,24 @@ import java.util.zip.ZipInputStream;
 /** UI thread owns session transitions. One worker owns the models, mic and speaker. */
 final class Voice {
     interface Events { void emit(int turn, String kind, String value); }
-    static final int PERMISSION = 22;
     private static final int RATE = 16000;
-    private final Activity activity;
+    private final Context context;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private final Events events;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private volatile int epoch;
     private int turn;
-    private boolean foreground, requesting;
     private long model;
 
-    Voice(Activity activity, Events events) {
-        this.activity = activity;
+    Voice(Context context, Events events) {
+        this.context = context;
         this.events = events;
     }
 
-    void resume() { foreground = true; }
-
-    void background() {
-        foreground = false;
-        if (turn != 0 && !requesting) {
-            events.emit(turn, "background", "");
-            stop();
-        }
-    }
-
     void listen(int id) {
-        if (activity.isDestroyed()) return;
-        if (!foreground) { events.emit(id, "background", ""); return; }
         turn = id;
         ++epoch;
-        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requesting = true;
-            activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERMISSION);
-        } else capture();
-    }
-
-    void permitted(boolean granted) {
-        requesting = false;
-        if (turn == 0) return;
-        if (granted && foreground) capture();
-        else events.emit(turn, "error", "Allow microphone access in Android settings, then try again.");
+        capture();
     }
 
     void stop() {
@@ -70,17 +47,17 @@ final class Voice {
     void destroy() { stop(); worker.shutdown(); }
 
     private void emit(int token, String kind, String value) {
-        activity.runOnUiThread(() -> {
+        main.post(() -> {
             if (token == epoch && turn != 0) events.emit(turn, kind, value);
         });
     }
 
     private File prepare() throws IOException {
-        File dir = new File(activity.getNoBackupFilesDir(), "voice-v1");
+        File dir = new File(context.getNoBackupFilesDir(), "voice-v1");
         File ready = new File(dir, ".ready");
         if (ready.exists()) return dir;
         String prefix = dir.getCanonicalPath() + File.separator;
-        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(activity.getAssets().open("voice.zip")))) {
+        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(context.getAssets().open("voice.zip")))) {
             ZipEntry entry;
             byte[] buffer = new byte[65536];
             while ((entry = zip.getNextEntry()) != null) {
@@ -151,7 +128,7 @@ final class Voice {
     }
 
     void speak(int id, String text) {
-        if (turn != id || !foreground || activity.isDestroyed()) return;
+        if (turn == 0 || turn != id) return;
         int token = ++epoch;
         worker.execute(() -> {
             try {

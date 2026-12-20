@@ -17,6 +17,7 @@ final class Engine {
     static native void release();
     private native void infer(byte[] path, byte[][] prompts, int threads);
     private boolean stopped() { return cancelled; }
+    boolean hasText() { return !new String(output.toByteArray(), StandardCharsets.UTF_8).trim().isEmpty(); }
 
     private void accept(byte[] piece) {
         output.write(piece, 0, piece.length);

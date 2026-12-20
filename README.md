@@ -26,13 +26,23 @@ Use Wi-Fi for large downloads. **Pause** preserves progress. To resume, reopen t
 
 For builds and device requirements, see the [Android guide](android/README.md).
 
+## Switch apps during a conversation
+
+On Android 13 and newer, allow notifications when prompted. You can also turn on **Replies** and **Active conversations** in Android Settings → Apps → Lattice Lite → Notifications.
+
+- **Send a typed message** and switch apps. Gemma keeps working locally. If you’re still away when it finishes, tap **Your reply is ready** to return. Notifications leave out the message and reply text. Returning before completion, stopping generation, or receiving an error skips the alert.
+- **Start a voice chat** in Lattice Lite and wait for **Listening**. Switch apps and keep talking. The ongoing notification shows when the AI is listening, thinking or speaking. Tap it to return, or tap **End voice chat** to stop the microphone and playback without reopening the app.
+- **The microphone listens** between spoken replies until you pause, end the call, or reach the idle timeout of about 20 seconds. Denying notifications hides the alerts and controls. You can always return to the app and tap **End**.
+
+Switching apps keeps the conversation active. Swiping Lattice Lite away, force-stopping it, another app taking the microphone or Android reclaiming memory can interrupt it. Temporary chats stay out of history and cannot be restored after the app closes.
+
 ## Talk hands-free on Android
 
 1. Install Gemma once. If you're upgrading, open your existing chat or start a new one.
 2. Tap **Voice** beside the send arrow when the message box is empty. Allow microphone access. The first session unpacks the English voice models already in the APK. Keep about 100 MB free.
 3. When you see **Listening**, speak in English. Pause for a moment to send your turn. Gemma replies aloud and the microphone opens again automatically.
 
-Tap **Pause** to stop listening, **Resume** to continue, **Skip reply** to take the next turn, or **End** to return to text. Switching away from the app ends active voice chat. If you declined microphone access, enable it under Android Settings → Apps → Lattice Lite → Permissions.
+Tap **Pause** to stop listening, **Resume** to continue, **Skip reply** to take the next turn, or **End** to return to text. If you declined microphone access, enable it under Android Settings → Apps → Lattice Lite → Permissions.
 
 Voice works in airplane mode after Gemma setup. The app processes audio in memory on your phone. It never uploads or saves recordings. Transcripts follow the same history and automatic memory settings as typed messages. Use **Temporary chat** to skip both. Recognition can make mistakes, so review saved details in **Memory**. Voice chat currently supports English and one speaking voice.
 

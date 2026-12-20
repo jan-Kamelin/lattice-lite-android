@@ -94,7 +94,10 @@ function App() {
   const [query, search] = useState('')
   const [edit, setEdit] = useState<Chat>()
   const [history, setHistory] = useState(() => read<Chat[]>('history', []))
-  const [chat, setChat] = useState<Chat>(fresh)
+  const [chat, setChat] = useState<Chat>(() => {
+    const id = android?.initialChat?.()
+    return history.find((item) => item.id === id) ?? fresh()
+  })
   const [temporary, setTemporary] = useState(false)
   const [home, setHome] = useState(() => read('home', initialHome))
   const [config, configure] = useState<Connection>(() =>
@@ -223,6 +226,7 @@ function App() {
     } else record(next)
     setStatus('Thinking…')
     let result = ''
+    let replyToken = ''
     const append = (delta: string) => {
       if (signal.aborted) return
       result += delta
@@ -239,7 +243,13 @@ function App() {
         if (mode === 'voice')
           turns[0].content +=
             '\nThis is a spoken conversation. Answer in one or two short sentences in plain English, without Markdown.'
-        await nativeChat([turns[0], ...turns.slice(1).slice(-24)], signal, append)
+        replyToken = await nativeChat(
+          [turns[0], ...turns.slice(1).slice(-24)],
+          signal,
+          append,
+          mode,
+          mode === 'reply' && !temporary ? next.id : '',
+        )
         if (review && result.trim() && !signal.aborted && !facts.includes(review)) {
           setStatus('Checking memory…')
           if (await reviewStatement(reviewPrompt(review), signal)) learn(addFacts(facts, [review]))
@@ -262,6 +272,7 @@ function App() {
     } finally {
       if (result.trim() && !writing)
         record({ ...next, messages: [...messages, { role: 'assistant', content: result, author }] })
+      if (replyToken && mode === 'reply') android?.replyStored(replyToken)
       if (writing && signal.aborted) setLetter('')
       stream('')
       setStatus('')

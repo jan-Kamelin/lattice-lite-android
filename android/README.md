@@ -2,11 +2,19 @@
 
 The app bundles the React chat interface in an Android WebView. The WebView can load only packaged assets. Java manages downloads in private storage. A native ARM64 llama.cpp library runs Gemma on CPU. Chat transcripts and saved notes use the app's local WebView storage. Uninstalling the app or clearing its data removes local files and memory.
 
+## Background conversations
+
+MainActivity binds to ChatService when the UI is created and stays bound when another app comes forward. A user-initiated typed reply starts an Android foreground service for local inference (specialUse on Android 14+). A voice chat starts a microphone and media playback foreground service with runtime microphone access while the app is visible. Subsequent voice turns reuse that session. Pause, End, errors and activity teardown release the microphone. The service does not restart after termination.
+
+Active conversations use a low-importance notification. A separate Replies channel delivers a generic completion alert only for successful, nonempty typed answers when the app is away. Android 13+ asks once for notification permission. A normal chat’s ID lets the app reopen its history after a cold start. Temporary chats omit that ID. Letters, voice turns and optional memory checks never issue ready alerts.
+
+The WebView still coordinates history, memory and the next voice turn. After native inference, the app acknowledges the reply when it has updated the transcript. A 15-second fallback prevents the foreground service from getting stuck if the renderer stalls. Each completion and voice notification action is scoped to its session.
+
 ## Offline voice
 
 The Android bridge captures 16 kHz mono PCM through AudioRecord and runs streaming Kroko ASR through sherpa-onnx. A pause of about one second ends a spoken turn. An idle microphone times out after about 20 seconds and a single turn is limited to about 45 seconds. Recognition stops before Gemma runs. The same chat, Home, memory and temporary chat logic handles the transcript. Piper synthesizes short chunks locally for AudioTrack. Listening resumes after playback. No system speech provider, network speech API, or separate voice download is involved.
 
-The APK includes the model files. The first voice session extracts them into app-private storage. A single worker owns native speech resources. Per-turn IDs and cancellation checks discard late events. Ending a call or leaving the foreground releases audio resources. If memory is tight, try a smaller Gemma.
+The APK includes the model files. The first voice session extracts them into app-private storage. A single worker owns native speech resources. Per-turn IDs and cancellation checks discard late events. Switching apps keeps an active call running. If memory is tight, try a smaller Gemma.
 
 ## Automatic memory
 
@@ -72,6 +80,17 @@ java -Djava.library.path=android/build/host -cp android/build/classes app.lattic
 ## Model terms
 
 Gemma is provided under and subject to the [Gemma Terms of Use](https://gemma.ai/resources/terms/), including section 3.2 and the [Prohibited Use Policy](https://gemma.ai/resources/prohibited-use/). The APK includes the notice and terms. The model weights are separate downloads from Unsloth’s public Gemma 3 GGUF repositories. The native runtime is [llama.cpp b7300](https://github.com/ggml-org/llama.cpp/tree/b7300), licensed under MIT.
+
+## Background tests
+
+Run the session state checks with a JDK. The interface tests cover typed reply acknowledgement, chat restoration, interrupting voice, and temporary chat isolation with a simulated bridge.
+
+```sh
+javac --release 11 -d android/build/classes android/src/app/latticelite/ChatSession.java android/tests/SessionSmoke.java
+java -cp android/build/classes app.latticelite.SessionSmoke
+```
+
+For a device test, allow notifications, send a long request, and switch apps. Tap the alert and check the complete reply. Repeat while staying on screen and after canceling. Neither case should alert. Deny notifications and verify the answer is still readable when you return. Start voice chat while visible, switch apps, complete two turns, and tap **End voice chat** in the notification shade. Confirm playback stops and the Android microphone indicator clears.
 
 ## Voice tests
 

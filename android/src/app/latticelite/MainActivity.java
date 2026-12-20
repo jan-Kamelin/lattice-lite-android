@@ -1,6 +1,8 @@
 package app.latticelite;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.content.*;
 import android.graphics.Color;
 import android.net.Uri;
@@ -12,15 +14,23 @@ import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.*;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends Activity implements ChatService.Client {
     private static final String ROOT = "https://appassets.androidplatform.net/";
-    private static final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private static final int NOTIFICATIONS = 22, MICROPHONE = 23;
     private WebView page;
     private Store store;
-    private Voice voice;
-    private volatile Engine generating;
+    private volatile ChatService chat;
+    private boolean bound, visible;
+    private int pendingTurn;
+    private String initialChat;
+    private final ServiceConnection connection = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            chat = ((ChatService.LocalBinder) binder).service();
+            chat.attach(MainActivity.this, visible);
+        }
+        @Override public void onServiceDisconnected(ComponentName name) { chat = null; }
+    };
     private ValueCallback<Uri[]> chooser;
     private String backup;
     private boolean dark;
@@ -29,10 +39,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         store = new Store(this);
         page = new WebView(this);
-        voice = new Voice(this, (id, kind, text) -> {
-            if (!isDestroyed()) page.evaluateJavascript("window.latticeVoice?.(" + id + "," +
-                JSONObject.quote(kind) + "," + JSONObject.quote(text) + ")", null);
-        });
+        initialChat = getIntent().getStringExtra(ChatService.CHAT_ID);
+        bound = bindService(new Intent(this, ChatService.class), connection, BIND_AUTO_CREATE);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(page);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -118,41 +126,97 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void event(String type, String value) {
-        runOnUiThread(() -> {
-            if (!isDestroyed()) page.evaluateJavascript("window.latticeReply?.(" +
-                JSONObject.quote(type) + "," + JSONObject.quote(value) + ")", null);
-        });
+    @Override public void replyEvent(String kind, String text) {
+        if (!isDestroyed()) page.evaluateJavascript("window.latticeReply?.(" +
+            JSONObject.quote(kind) + "," + JSONObject.quote(text) + ")", null);
+    }
+
+    @Override public void voiceEvent(int turn, String kind, String text) {
+        if (!isDestroyed()) page.evaluateJavascript("window.latticeVoice?.(" + turn + "," +
+            JSONObject.quote(kind) + "," + JSONObject.quote(text) + ")", null);
+    }
+
+    // Ask once in context. Notification denial never blocks local chat.
+    private boolean needsNotificationPrompt() {
+        return Build.VERSION.SDK_INT >= 33 && visible &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !store.prefs.getBoolean("askedNotifications", false);
+    }
+
+    private void requestAccess(boolean microphone) {
+        List<String> permissions = new ArrayList<>();
+        if (microphone) permissions.add(Manifest.permission.RECORD_AUDIO);
+        if (needsNotificationPrompt()) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS);
+            store.prefs.edit().putBoolean("askedNotifications", true).apply();
+        }
+        if (!permissions.isEmpty()) requestPermissions(permissions.toArray(new String[0]),
+            microphone ? MICROPHONE : NOTIFICATIONS);
+    }
+
+    private void listen(int turn, boolean start) {
+        if (isDestroyed()) return;
+        if (chat == null || (start && !visible)) {
+            voiceEvent(turn, "error", "Open Lattice Lite and retry voice chat.");
+            return;
+        }
+        if (start && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingTurn = turn;
+            requestAccess(true);
+        } else {
+            chat.listen(turn, start);
+            if (start) requestAccess(false);
+        }
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code == Voice.PERMISSION) voice.permitted(results.length > 0 &&
-            results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
+        if (code == MICROPHONE && pendingTurn != 0) {
+            int turn = pendingTurn;
+            pendingTurn = 0;
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                listen(turn, true);
+            else voiceEvent(turn, "error", "Allow microphone access in Android settings, then try again.");
+        }
     }
 
     @Override protected void onStart() {
         super.onStart();
-        voice.resume();
+        visible = true;
+        if (chat != null) chat.visible(true);
     }
 
     @Override protected void onStop() {
-        voice.background();
+        visible = false;
+        if (chat != null) chat.visible(false);
         super.onStop();
     }
 
+    private boolean busy() {
+        ChatService service = chat;
+        return service != null && service.busy();
+    }
+
     public final class Bridge {
-        @JavascriptInterface public void listen(int turn) { runOnUiThread(() -> voice.listen(turn)); }
-        @JavascriptInterface public void speak(int turn, String text) {
-            runOnUiThread(() -> voice.speak(turn, text));
+        @JavascriptInterface public String initialChat() { return initialChat == null ? "" : initialChat; }
+        @JavascriptInterface public void listen(int turn, boolean start) {
+            runOnUiThread(() -> MainActivity.this.listen(turn, start));
         }
-        @JavascriptInterface public void endVoice() { runOnUiThread(voice::stop); }
+        @JavascriptInterface public void speak(int turn, String text) {
+            runOnUiThread(() -> { if (chat != null) chat.speak(turn, text); });
+        }
+        @JavascriptInterface public void endVoice() {
+            runOnUiThread(() -> {
+                pendingTurn = 0;
+                if (chat != null) chat.endVoice();
+            });
+        }
 
         @JavascriptInterface public String state() throws JSONException { return store.state(); }
 
         @JavascriptInterface public String choose(String id) {
             Variant v = Variant.valueOf(id);
-            if (Transfer.running != null || generating != null) return "Finish the current task first.";
+            if (Transfer.running != null || busy()) return "Finish the current task first.";
             String reason = store.check(v, store.memory(), store.folder.getUsableSpace());
             if (!reason.isEmpty()) return reason;
             Transfer.error = "";
@@ -168,45 +232,27 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void pause() { Transfer.paused = true; }
 
         @JavascriptInterface public void remove(String id) {
-            if (Transfer.running != null || generating != null) return;
+            if (Transfer.running != null || busy()) return;
             Variant v = Variant.valueOf(id);
             if (v == store.current()) store.prefs.edit().remove("active").apply();
             store.part(v).delete();
             store.file(v).delete();
             Transfer.error = "";
-            worker.execute(Engine::release);
+            ChatService.releaseModel();
         }
 
-        @JavascriptInterface public void generate(String json) {
-            Variant v = store.current();
-            if (v == null) { event("error", "Select an installed model in Settings."); return; }
-            if (generating != null) return;
-            Engine engine = new Engine(text -> event("text", text));
-            generating = engine;
-            worker.execute(() -> {
-                String error = "";
-                try {
-                    JSONArray messages = new JSONArray(json);
-                    List<String> turns = new ArrayList<>();
-                    for (int i = 1; i < messages.length(); i++) {
-                        JSONObject msg = messages.getJSONObject(i);
-                        String role = msg.getString("role").equals("user") ? "user" : "model";
-                        turns.add(role + "\n" + Engine.quote(msg.getString("content")));
-                    }
-                    if (store.memory().lowMemory)
-                        throw new IllegalStateException("Memory is low. Close other apps or select a smaller Gemma.");
-                    engine.run(store.file(v).getPath(), messages.getJSONObject(0).getString("content"),
-                            turns, Math.max(1, store.cores / 2));
-                } catch (Exception e) { error = e.getMessage() == null ? "Unable to run Gemma." : e.getMessage(); }
-                finally {
-                    generating = null;
-                    event(error.isEmpty() ? "done" : "error", error);
-                }
+        @JavascriptInterface public void generate(String json, String mode, String chatId) {
+            runOnUiThread(() -> {
+                if (chat == null) { replyEvent("error", "Chat is starting. Please retry."); return; }
+                chat.generate(json, mode, chatId);
+                if ("reply".equals(mode)) requestAccess(false);
             });
         }
+        @JavascriptInterface public void replyStored(String token) {
+            runOnUiThread(() -> { if (chat != null) chat.replyStored(token); });
+        }
         @JavascriptInterface public void stop() {
-            Engine e = generating;
-            if (e != null) e.cancelled = true;
+            runOnUiThread(() -> { if (chat != null) chat.cancel(); });
         }
         @JavascriptInterface public void exportHome(String contents) {
             runOnUiThread(() -> {
@@ -242,12 +288,12 @@ public final class MainActivity extends Activity {
     }
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_UI_HIDDEN && generating == null) worker.execute(Engine::release);
+        if (level >= TRIM_MEMORY_UI_HIDDEN && !busy()) ChatService.releaseModel();
     }
     @Override protected void onDestroy() {
-        voice.destroy();
-        new Bridge().stop();
-        worker.execute(Engine::release);
+        if (chat != null) chat.detach(this);
+        chat = null;
+        if (bound) unbindService(connection);
         page.removeJavascriptInterface("LatticeAndroid");
         page.destroy();
         super.onDestroy();

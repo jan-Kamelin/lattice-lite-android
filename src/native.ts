@@ -27,9 +27,11 @@ declare global {
       choose(id: string): string
       pause(): void
       remove(id: string): void
-      generate(json: string): void
+      initialChat(): string
+      replyStored(token: string): void
+      generate(json: string, mode: string, chatId: string): void
       stop(): void
-      listen(turn: number): void
+      listen(turn: number, start: boolean): void
       speak(turn: number, text: string): void
       endVoice(): void
       exportHome(json: string): void
@@ -44,8 +46,14 @@ declare global {
 export const android = window.LatticeAndroid
 export const device = (): Device => JSON.parse(android!.state())
 
-export function nativeChat(turns: Turn[], signal: AbortSignal, append: (s: string) => void) {
-  return new Promise<void>((resolve, reject) => {
+export function nativeChat(
+  turns: Turn[],
+  signal: AbortSignal,
+  append: (s: string) => void,
+  mode: 'voice' | 'reply' | 'letter' | 'review',
+  chatId = '',
+) {
+  return new Promise<string>((resolve, reject) => {
     let length = 0
     const stop = () => android!.stop()
     signal.addEventListener('abort', stop, { once: true })
@@ -57,10 +65,10 @@ export function nativeChat(turns: Turn[], signal: AbortSignal, append: (s: strin
         signal.removeEventListener('abort', stop)
         delete window.latticeReply
         if (kind === 'error') reject(new Error(value))
-        else resolve()
+        else resolve(value)
       }
     }
-    android!.generate(JSON.stringify(turns))
+    android!.generate(JSON.stringify(turns), mode, chatId)
   })
 }
 
@@ -70,10 +78,15 @@ export async function reviewStatement(turns: Turn[], signal: AbortSignal) {
   let verdict = ''
   const timeout = window.setTimeout(() => android.stop(), 8000)
   try {
-    await nativeChat(turns, signal, (delta) => {
-      verdict += delta
-      if (/\b(yes|no)\b/i.test(verdict) || verdict.length >= 12) android.stop()
-    })
+    await nativeChat(
+      turns,
+      signal,
+      (delta) => {
+        verdict += delta
+        if (/\b(yes|no)\b/i.test(verdict) || verdict.length >= 12) android.stop()
+      },
+      'review',
+    )
     return !signal.aborted && /^yes[.!]?$/i.test(verdict.trim())
   } catch {
     // A failed optional review must not replace or retry the user's reply.

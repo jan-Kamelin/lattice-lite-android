@@ -48,11 +48,11 @@ export function VoiceChat(props: Props) {
     turn.current = 0
     android!.endVoice()
   }
-  function listen() {
+  function listen(start = true) {
     setPhase('loading')
     setError('')
     turn.current = ++nextTurn
-    android!.listen(turn.current)
+    android!.listen(turn.current, start)
   }
   function fail(message: string) {
     stop()
@@ -65,7 +65,7 @@ export function VoiceChat(props: Props) {
     window.latticeVoice = async (id, event, text) => {
       if (id !== turn.current) return
       switch (event) {
-        case 'background':
+        case 'ended':
           latest.current.close()
           break
         case 'error':
@@ -97,7 +97,7 @@ export function VoiceChat(props: Props) {
           setPhase('speaking')
           break
         case 'done':
-          listen()
+          listen(false)
       }
     }
     listen()
@@ -161,7 +161,7 @@ export function VoiceChat(props: Props) {
                 setHeard('')
                 setReply('')
                 setPhase('paused')
-              } else listen()
+              } else listen(!skip)
             }}
           >
             <Icon />
@@ -173,6 +173,10 @@ export function VoiceChat(props: Props) {
         </button>
       </div>
       <small>
+        {phase === 'paused' || phase === 'error'
+          ? 'Voice is paused. Your microphone is off.'
+          : 'Voice stays active when you switch apps.'}
+        <br />
         {temporary
           ? 'Temporary · No history or memory'
           : 'Chat memory settings apply. Audio isn’t saved.'}
