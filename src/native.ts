@@ -59,3 +59,22 @@ export function nativeChat(turns: Turn[], signal: AbortSignal, append: (s: strin
     android!.generate(JSON.stringify(turns))
   })
 }
+
+// The bridge has one inference slot. Review only after the visible reply has finished.
+export async function reviewStatement(turns: Turn[], signal: AbortSignal) {
+  if (!android || signal.aborted) return false
+  let verdict = ''
+  const timeout = window.setTimeout(() => android.stop(), 8000)
+  try {
+    await nativeChat(turns, signal, (delta) => {
+      verdict += delta
+      if (/\b(yes|no)\b/i.test(verdict) || verdict.length >= 12) android.stop()
+    })
+    return !signal.aborted && /^yes[.!]?$/i.test(verdict.trim())
+  } catch {
+    // A failed optional review must not replace or retry the user's reply.
+    return false
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}

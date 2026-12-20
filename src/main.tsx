@@ -33,7 +33,8 @@ import './style.css'
 import { Gemma } from './Gemma'
 import { MemoryPanel } from './MemoryPanel'
 import { remember, withMemory } from './memory'
-import { android, device, nativeChat } from './native'
+import { addFacts, candidates, reviewPrompt } from './automatic'
+import { android, device, nativeChat, reviewStatement } from './native'
 
 const ideas = [
   { icon: Lightbulb, label: 'Brainstorm', prompt: 'Let’s brainstorm a few ideas for ' },
@@ -109,6 +110,9 @@ function App() {
   const [answer, stream] = useState('')
   const [download, askDownload] = useState(false)
   const [letter, setLetter] = useState('')
+  const [autoEnabled, setAutoEnabled] = useState(() => read('autoEnabled', true))
+  const [beforeLearning, setBeforeLearning] = useState<string[] | null>(null)
+  const automatic = !!android && autoEnabled && !temporary
   const [remembered, setRemembered] = useState(false)
   const job = useRef<AbortController | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -125,8 +129,10 @@ function App() {
     try {
       localStorage.setItem('lite.' + key, JSON.stringify(data))
       if (key === storageError) storageFail(undefined)
+      return true
     } catch {
       storageFail(key)
+      return false
     }
   }
   function updateHistory(next: Chat[]) {
@@ -141,6 +147,7 @@ function App() {
     if (busy) return
     setChat(next)
     setTemporary(temp)
+    setBeforeLearning(null)
     setRemembered(false)
     openDrawer(false)
     show(null)
@@ -171,6 +178,20 @@ function App() {
   async function generate(messages: Message[], mode: 'reply' | 'letter' = 'reply', approved = false) {
     if (job.current) return
     const writing = mode === 'letter'
+    const incoming = !writing && messages.length > chat.messages.length ? messages.at(-1) : undefined
+    const { direct, review } = automatic && incoming ? candidates(incoming) : { direct: [], review: '' }
+    const original = home.learned ?? []
+    const facts = addFacts(original, direct)
+    function learn(learned: string[]) {
+      if (learned === original) return
+      const updated = { ...home, learned }
+      if (save('home', updated)) {
+        setHome(updated)
+        setBeforeLearning(original)
+      }
+    }
+    if (!writing) setBeforeLearning(null)
+    learn(facts)
     const previous = chat.memory ?? ''
     const memory =
       temporary || writing || messages.length <= chat.messages.length
@@ -206,10 +227,14 @@ function App() {
       const turns = context(
         writing ? [...messages, letterRequest] : messages,
         local ? 6500 : 24000,
-        withMemory(temporary ? undefined : home, next, messages),
+        withMemory(temporary ? undefined : { ...home, learned: facts }, next, messages, automatic),
       )
       if (android) {
         await nativeChat([turns[0], ...turns.slice(1).slice(-24)], signal, append)
+        if (review && result.trim() && !signal.aborted && !facts.includes(review)) {
+          setStatus('Checking memory…')
+          if (await reviewStatement(reviewPrompt(review), signal)) learn(addFacts(facts, [review]))
+        }
       } else if (local) {
         const engine = await import('./browser')
         if (!approved && !(await engine.cached()) && !signal.aborted) {
@@ -466,6 +491,30 @@ function App() {
                         </div>
                       )
                     )}
+                    {status === 'Checking memory…' && (
+                      <small role="status" className="status">
+                        {status}
+                      </small>
+                    )}
+                    {beforeLearning && !busy && automatic && (
+                      <div className="learned" role="status">
+                        <button onClick={() => show('memory')}>
+                          <Brain />
+                          Saved across chats
+                        </button>
+                        <button
+                          onClick={() => {
+                            const updated = { ...home, learned: beforeLearning }
+                            if (save('home', updated)) {
+                              setHome(updated)
+                              setBeforeLearning(null)
+                            }
+                          }}
+                        >
+                          Undo
+                        </button>
+                      </div>
+                    )}
                     {remembered && !busy && (
                       <button className="write" onClick={() => show('memory')}>
                         <Brain />
@@ -523,11 +572,18 @@ function App() {
           </div>
         </div>
         <footer>
-          {temporary
-            ? 'Temporary chat · No saved history or letters'
-            : cloud
-              ? `Messages and home context go to ${providers[config.provider].name}.`
-              : 'Lattice Lite can make mistakes. Check important information.'}
+          {temporary ? (
+            'Temporary chat · No saved history or letters'
+          ) : cloud ? (
+            `Messages and home context go to ${providers[config.provider].name}.`
+          ) : automatic && empty ? (
+            <button className="memory-link" onClick={() => show('memory')}>
+              <Brain size={15} />
+              Automatic memory is on
+            </button>
+          ) : (
+            'Lattice Lite can make mistakes. Check important information.'
+          )}
         </footer>
       </main>
       {panel === 'settings' && (
@@ -550,8 +606,15 @@ function App() {
           <MemoryPanel
             current={chat.memory ?? ''}
             shared={home.memory ?? ''}
-            save={(memory, shared) => {
-              const updated = { ...home, memory: shared }
+            enabled={autoEnabled}
+            learned={home.learned ?? []}
+            save={(memory, shared, enabled, learned) => {
+              const updated = { ...home, memory: shared, learned }
+              if (android) {
+                save('autoEnabled', enabled)
+                setAutoEnabled(enabled)
+              }
+              setBeforeLearning(null)
               setHome(updated)
               save('home', updated)
               const thread = { ...chat, memory }
@@ -571,6 +634,7 @@ function App() {
             enabled={canWrite}
             write={() => generate(chat.messages, 'letter')}
             save={(next) => {
+              setBeforeLearning(null)
               setHome(next)
               save('home', next)
               close()
@@ -664,7 +728,7 @@ function App() {
               className="danger"
               type="button"
               onClick={() => {
-                if (!confirm('Delete this conversation? Letters kept in Home are saved separately.'))
+                if (!confirm('Delete this conversation? Shared memories and letters in Home will stay.'))
                   return
                 updateHistory(history.filter((h) => h.id !== edit.id))
                 if (chat.id === edit.id) switchChat()

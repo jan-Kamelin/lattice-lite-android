@@ -2,6 +2,12 @@
 
 The app bundles the React chat interface in an Android WebView. The WebView can load only packaged assets. Java manages downloads in private storage. A native ARM64 llama.cpp library runs Gemma on CPU. Chat transcripts and saved notes use the app's local WebView storage. Uninstalling the app or clearing its data removes local files and memory.
 
+## Automatic memory
+
+The Android UI processes new user messages in regular conversations. Common English first-person statements are saved locally. For other eligible statements, the current Gemma model can review one short candidate after answering. Only a positive verdict allows that original excerpt to enter memory. The model cannot insert its own prose as a memory. No separate model or online service is required.
+
+The app keeps up to 32 excerpts of 160 characters each in the optional `learned` field of Home. The most relevant and recent entries share a budget of 600 characters per request. Home files from v1.0.0 remain readable. The device-level switch pauses both automatic capture and retrieval independently of manual notes. Temporary conversations use neither.
+
 ## Model choice
 
 The app recommends the largest model that meets all thresholds below. Actual speed, memory pressure and thermal limits vary by device. The app reserves 350 MiB of free storage beyond the remaining download. A low-memory warning blocks new model loads. Android Go devices flagged as low RAM are limited to 270M.

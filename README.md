@@ -6,7 +6,7 @@ Chat offline with Gemma 3 on your phone. Keep a shared memory, give your AI coll
 
 <p>
   <img src="docs/Gemma-setup.png" alt="Gemma model recommendation and download" width="280">
-  <img src="docs/Chat-memory.png" alt="Memory settings for a single chat and across chats" width="280">
+  <img src="docs/Chat-memory.png" alt="Automatic memories with controls to forget, clear or pause" width="280">
 </p>
 
 ## Run it on Android
@@ -25,7 +25,22 @@ Use Wi-Fi for large downloads. **Pause** preserves progress. To resume, reopen t
 
 For builds and device requirements, see the [Android guide](android/README.md).
 
-## Memory
+## Automatic memory on Android
+
+Starting in v1.1.0, Lattice Lite remembers useful details from **new regular messages** on your phone. There’s no setup. For example, say “My cat is named Pepper” in one conversation and ask “What’s my cat’s name?” in a new one. The app can also recognize interests, preferences and ongoing projects. It leaves earlier chat history alone.
+
+- **Saved across chats** opens the list of remembered details. Tap **Undo** to reverse the most recent save.
+- Open **Memory** with the brain icon. Tap the trash icon next to a detail to forget it, or choose **Clear all**. Tap **Save memory** to apply changes.
+- Turn off **Automatic memory** and save to pause both new saves and recall of automatic memories. Existing details stay on your phone until you remove them. Your manual notes and kept letters still work.
+- Choose **Temporary chat** for a conversation that skips Home, all stored memory, and local history.
+
+Automatic memory currently recognizes common English phrases. The app saves short excerpts of what you wrote. For less obvious statements it asks Gemma on your device whether a detail is likely to be useful later. It skips attachments and tries to filter sensitive information, but it can miss a detail or save one you didn't intend. Use temporary chats for private topics.
+
+The newest 32 automatic memories stay in Home. Up to eight relevant or recent details can accompany each regular request. Home backups include them, even while paused. Deleting a conversation leaves saved Home details intact. Forgetting a detail leaves its original transcript intact.
+
+**Updating from v1.0.0** — Install the new APK over your current copy. Uninstalling first removes local data. Existing notes, chat history, and letters work without a migration.
+
+## Manual notes and conversation history
 
 Open **Memory** using the brain icon. Write a note under **This chat** for one conversation, or use **Across chats** for preferences you want to keep in Home. Click **Save memory**. In a chat, starting a short message with “Remember that…” also adds a note for that chat. The confirmation below the reply opens the saved note.
 

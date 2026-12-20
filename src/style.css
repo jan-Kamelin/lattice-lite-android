@@ -186,3 +186,26 @@ h2 { font-size: 20px; letter-spacing: -.5px; font-weight: 610; }
   .model small { display: none; }
   .panel { padding: 16px; }
 }
+
+.memory-link { color: var(--muted); gap: 6px; }
+.learned, .auto-settings label, .facts-head, .auto-settings li {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.learned { margin: -10px 0 0 36px; font-size: 13px; color: var(--accent); flex-wrap: wrap; }
+.learned button { padding: 6px; }
+.learned button:last-child { color: var(--muted); text-decoration: underline; }
+.auto-settings { background: var(--side); padding: 14px; border-radius: 14px; }
+.auto-settings label { font-size: 16px; cursor: pointer; margin-bottom: 8px; }
+.auto-settings input[role=switch] {
+  appearance: none; width: 44px; height: 26px; border: none; border-radius: 16px;
+  padding: 3px; margin: 0; cursor: pointer; background: var(--muted);
+}
+.auto-settings input:checked { background: #6943ed; }
+.auto-settings input::before { content: ''; display: block; height: 20px; width: 20px; border-radius: 50%; background: white; }
+.auto-settings input:checked::before { transform: translateX(18px); }
+.facts-head { margin-top: 10px; font-size: 13px; }
+.facts-head button { font-size: 13px; padding: 6px; }
+.auto-settings ul { padding: 0; margin: 0; }
+.auto-settings li { border-top: 1px solid var(--line); font-size: 14px; padding: 5px 0; }
+.auto-settings li span { min-width: 0; }
+.save-memory { position: sticky; bottom: 0; box-shadow: 0 10px 0 var(--bg); }

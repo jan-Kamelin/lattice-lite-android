@@ -54,7 +54,7 @@ test('memory stays scoped, ignores duplicates and preserves shared notes on tran
   assert.equal(remember(notes, 'Hello'), notes)
   const home = parseHome(JSON.stringify({ ...initialHome, memory: 'I speak Welsh' }))
   const thread = { id: '1', title: 'Trip', memory: notes, messages: [] }
-  assert.match(withMemory(home, thread, []).content, /Welsh.*bicycle/)
+  assert.match(withMemory(home, thread, []).content, /Welsh[\s\S]*bicycle/)
   assert.doesNotMatch(withMemory(home, { ...thread, memory: '' }, []).content, /bicycle/)
   assert.doesNotMatch(withMemory(undefined, thread, []).content, /Welsh|bicycle/)
 })

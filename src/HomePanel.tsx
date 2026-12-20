@@ -33,7 +33,9 @@ export function HomePanel({
     try {
       if (doc.size > 5_000_000) throw new Error()
       setDraft(parseHome(await doc.text()))
-      setError('Review this backup before saving. It will replace the current identity and letters.')
+      setError(
+        'Review this backup before saving. It will replace the current identity, memories and letters.',
+      )
     } catch {
       setError('Choose a valid Lattice Lite home backup under 5 MB.')
     }
@@ -69,6 +71,17 @@ export function HomePanel({
           onChange={(e) => setDraft({ ...draft, voice: e.target.value })}
         />
       </label>
+      {!!draft.learned?.length && (
+        <details>
+          <summary>Automatic memories · {draft.learned.length}</summary>
+          <ul>
+            {draft.learned.map((fact, i) => (
+              <li key={i}>{fact}</li>
+            ))}
+          </ul>
+          <p>Included when you export Home. Manage them in Memory.</p>
+        </details>
+      )}
       <h3>Lattice Letters</h3>
       <p>
         Invite {draft.name} to write to a future self after a reply. You can read each letter before
