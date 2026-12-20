@@ -1,0 +1,37 @@
+name: Publish signed Android APK
+on:
+  push:
+    branches: [release/apk-v1.6.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'jan-Kamelin/lattice-lite-android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_REPO: jan-Kamelin/lattice-lite-android
+    steps:
+      - name: Restore pinned speech assets in the signed package
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 "https://github.com/$GH_REPO.git" "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- release android/voice/prepare.py
+          mkdir -p build/apk/assets
+          python3 android/voice/prepare.py
+          lib=build/apk/lib/arm64-v8a
+          cat release/part-0 build/apk/assets/voice.zip release/part-1 \
+              "$lib/libonnxruntime.so" release/part-2 "$lib/libsherpa-onnx-c-api.so" \
+              release/part-3 > release/Lattice-Lite.apk
+          cd release
+          sha256sum --check Lattice-Lite.apk.sha256
+          echo 'd79a426e811386c12b05a812d8b51b79b61b6ebeaa4d7bfab29b8d6bf2562e7e  Lattice-Lite.apk' | sha256sum --check
+      - name: Publish v1.6.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          gh release create v1.6.0 Lattice-Lite.apk Lattice-Lite.apk.sha256 \
+            --target 604e7aacee0b40c8923f9548b142d4994e355098 \
+            --title 'Lattice Lite for Android v1.6.0 · Detailed on-device memory' --notes-file android-release.md
