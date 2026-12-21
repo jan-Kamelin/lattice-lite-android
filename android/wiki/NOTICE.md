@@ -1,0 +1,5 @@
+# Offline Wikipedia
+
+The APK includes the Zstandard 1.5.7 decoder (Meta Platforms, Inc. and affiliates, BSD 3-Clause, see LICENSE-zstd) and jsoup 1.21.2 (Jonathan Hedley, MIT, see LICENSE-jsoup). Their sources are available at https://github.com/facebook/zstd/tree/v1.5.7 and https://github.com/jhy/jsoup/tree/jsoup-1.21.2.
+
+The optional, separately downloaded [Kiwix English Wikipedia Top Mini, September 2026](https://download.kiwix.org/zim/wikipedia/wikipedia_en_top_mini_2026-09.zim) is an unmodified archive. Text by [Wikipedia contributors](https://en.wikipedia.org/) is available under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app selects plain-text excerpts from the archive, removes formatting and sometimes truncates text. Excerpts retain this license. Open each linked article and its history for attribution and any additional terms. Model responses are generated independently. Wikipedia, Wikimedia and Kiwix do not endorse Lattice Lite.

@@ -1,8 +1,8 @@
 import { useState, memo } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import type { Source } from './chat'
-import { ArrowUpRight, Check, Copy, Globe, RotateCw } from 'lucide-react'
+import { type Source, webSources } from './chat'
+import { ArrowUpRight, BookOpen, Check, Copy, Globe, RotateCw } from 'lucide-react'
 
 export const Reply = memo(function Reply({
   text,
@@ -18,6 +18,7 @@ export const Reply = memo(function Reply({
   busy: boolean
 }) {
   const [copied, setCopied] = useState(false)
+  const web = webSources(sources)
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
@@ -48,10 +49,21 @@ export const Reply = memo(function Reply({
         >
           {text}
         </Markdown>
+        {sources?.length === 0 && (
+          <div className="wiki-miss">No matching article in offline Wikipedia</div>
+        )}
         {!!sources?.length && (
           <div className="web-sources">
             <div className="web-label">
-              <Globe size={15} /> Sources <span>via Exa</span>
+              {web ? (
+                <>
+                  <Globe size={15} /> Sources <span>via Exa</span>
+                </>
+              ) : (
+                <>
+                  <BookOpen size={15} /> Offline Wikipedia <span>Sep 2026</span>
+                </>
+              )}
             </div>
             {sources.map((source, i) => (
               <div key={source.url}>
@@ -63,9 +75,17 @@ export const Reply = memo(function Reply({
                   </span>
                   <ArrowUpRight size={16} />
                 </a>
-                <details>
+                <details open={!web && sources.length === 1}>
                   <summary>Excerpt</summary>
                   {source.snippet}
+                  {!web && (
+                    <small className="wiki-credit">
+                      Wikipedia contributors · Kiwix ·{' '}
+                      <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer">
+                        CC BY-SA 4.0
+                      </a>
+                    </small>
+                  )}
                 </details>
               </div>
             ))}
@@ -81,8 +101,8 @@ export const Reply = memo(function Reply({
               {copied ? <Check /> : <Copy />}
             </button>
             {retry && (
-              <button aria-label={sources ? 'Search again with Exa' : 'Regenerate'} onClick={retry}>
-                <RotateCw /> {sources && 'Search again with Exa'}
+              <button aria-label={web ? 'Search again with Exa' : 'Regenerate'} onClick={retry}>
+                <RotateCw /> {web && 'Search again with Exa'}
               </button>
             )}
           </div>

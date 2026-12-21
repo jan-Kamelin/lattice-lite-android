@@ -63,3 +63,11 @@
 .trust-meters span { min-width:0; }
 .trust-meters svg { vertical-align:-2px; color:var(--accent); }
 .trust-meters progress { margin-top:5px; }
+
+.wiki-card > .primary, .wiki-card > .secondary { margin:0 16px 16px; width:calc(100% - 32px); min-height:44px; gap:8px; }
+.wiki-card > .secondary { background:var(--light); color:var(--accent); }
+.wiki-card > p + .pref-row { border-top:1px solid var(--line); }
+.wiki-card p[role=alert] { color:var(--red); }
+.wiki-progress { padding:0 16px 14px; }
+.wiki-progress .trust-target { flex-wrap:wrap; gap:4px; }
+.wiki-card a { color:var(--accent); }

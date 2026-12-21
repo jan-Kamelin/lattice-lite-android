@@ -10,7 +10,14 @@ import java.security.MessageDigest;
 public final class Transfer extends Service {
     static volatile Variant running;
     static volatile String error = "";
-    static volatile boolean verifying, paused;
+    static volatile boolean verifying, paused, wiki, indexing;
+    static volatile String wikiError = "";
+    static boolean active() { return running != null || wiki; }
+
+    private void fail(Variant v, String reason) {
+        if (v == null) wikiError = reason;
+        else error = reason;
+    }
 
     private static final String CHANNEL = "local-model";
     private NotificationManager notifications;
@@ -22,23 +29,26 @@ public final class Transfer extends Service {
     @Override public void onCreate() {
         store = new Store(this);
         notifications = getSystemService(NotificationManager.class);
-        notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "Gemma downloads",
+        notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "Model and Wikipedia downloads",
                 NotificationManager.IMPORTANCE_LOW));
     }
 
     private Notification notification(Variant v, int percent) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
             PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL).setContentTitle("Lattice Lite · Gemma 3 " + v.label)
-            .setContentText(verifying ? "Verifying model" : "Downloading · " + percent + "%")
+        return new Notification.Builder(this, CHANNEL).setContentTitle(
+                v == null ? "Lattice Lite · Wikipedia" : "Lattice Lite · Gemma 3 " + v.label)
+            .setContentText(indexing ? "Building title index" : verifying ? "Verifying download" : "Downloading · " + percent + "%")
             .setProgress(100, percent, verifying).setOngoing(true).setOnlyAlertOnce(true)
             .setSmallIcon(android.R.drawable.stat_sys_download).setContentIntent(open).build();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (running != null) return START_NOT_STICKY;
-        Variant v = Variant.valueOf(intent.getStringExtra("variant"));
-        error = "";
+        if (active()) return START_NOT_STICKY;
+        String id = intent.getStringExtra("variant");
+        Variant v = "WIKIPEDIA".equals(id) ? null : Variant.valueOf(id);
+        fail(v, "");
+        wiki = v == null;
         paused = false;
         running = v;
         startForeground(3, notification(v, 0));
@@ -46,7 +56,8 @@ public final class Transfer extends Service {
             try {
                 for (int attempt = 0; !paused; attempt++) {
                     try {
-                        download(v);
+                        verifying = indexing = false;
+                        download(v, attempt);
                         break;
                     } catch (IOException e) {
                         if (paused) break;
@@ -55,23 +66,28 @@ public final class Transfer extends Service {
                     }
                 }
             } catch (Exception e) {
-                if (!paused) error = "Download interrupted. Check your connection and storage, then resume.";
+                if (!paused) fail(v, "Download interrupted. Check your connection and storage, then resume.");
             } finally {
-                verifying = false;
-                stopForeground(STOP_FOREGROUND_REMOVE);
-                running = null;
-                stopSelf();
+                getMainExecutor().execute(() -> {
+                    verifying = indexing = false;
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                    running = null;
+                    wiki = false;
+                    stopSelf();
+                });
             }
-        }, "gemma-download").start();
+        }, "lattice-download").start();
         return START_NOT_STICKY;
     }
 
-    private void download(Variant v) throws Exception {
-        File part = store.part(v);
+    private void download(Variant v, int attempt) throws Exception {
+        File part = v == null ? WikiArchive.partial(store.folder) : store.part(v);
+        long size = v == null ? WikiArchive.SIZE : v.size;
+        String url = v != null ? v.url : attempt == 1 ? WikiArchive.BACKUP : WikiArchive.MIRROR;
         long offset = part.length();
-        if (offset > v.size) { part.delete(); offset = 0; }
-        if (offset < v.size) {
-            HttpURLConnection c = (HttpURLConnection) new URL(v.url).openConnection();
+        if (offset > size) { part.delete(); offset = 0; }
+        if (offset < size) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             connection = c;
             try {
                 c.setConnectTimeout(20000);
@@ -88,10 +104,10 @@ public final class Transfer extends Service {
                     byte[] buffer = new byte[128 * 1024];
                     int n;
                     while (!paused && (n = in.read(buffer)) >= 0) {
-                        if (offset + n > v.size) throw new IOException("Unexpected size");
+                        if (offset + n > size) throw new IOException("Unexpected size");
                         out.write(buffer, 0, n);
                         offset += n;
-                        int percent = (int)(offset * 100 / v.size);
+                        int percent = (int)(offset * 100 / size);
                         if (percent > previous) {
                             notifications.notify(3, notification(v, percent));
                             previous = percent;
@@ -105,7 +121,7 @@ public final class Transfer extends Service {
             }
         }
         if (paused) return;
-        if (part.length() != v.size) throw new IOException("Incomplete file");
+        if (part.length() != size) throw new IOException("Incomplete file");
         verifying = true;
         notifications.notify(3, notification(v, 100));
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
@@ -117,9 +133,18 @@ public final class Transfer extends Service {
         if (paused) return;
         StringBuilder hash = new StringBuilder();
         for (byte b : sha.digest()) hash.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
-        if (!hash.toString().equals(v.sha)) {
+        if (!hash.toString().equals(v == null ? WikiArchive.SHA : v.sha)) {
             part.delete();
-            error = "The download failed verification. Download a fresh copy.";
+            fail(v, "The download failed verification. Download a fresh copy.");
+            return;
+        }
+        if (v == null) {
+            indexing = true;
+            notifications.notify(3, notification(null, 100));
+            WikiArchive.build(part, WikiArchive.index(store.folder), () -> paused);
+            if (paused) return;
+            if (!part.renameTo(WikiArchive.book(store.folder))) throw new IOException("Unable to save Wikipedia");
+            store.prefs.edit().putBoolean("wikiEnabled", true).apply();
             return;
         }
         if (!part.renameTo(store.file(v))) throw new IOException("Unable to save the model");

@@ -8,7 +8,18 @@ export type Model = {
   installed: boolean
   reason: string
 }
+export type WikiAction = 'download' | 'pause' | 'remove' | 'enable' | 'disable'
 export type Device = {
+  wiki?: {
+    size: number
+    saved: number
+    installed: boolean
+    enabled: boolean
+    busy: boolean
+    verifying: boolean
+    indexing: boolean
+    error: string
+  }
   total: number
   free: number
   disk: number
@@ -30,6 +41,7 @@ declare global {
       readMemory?(key: string): string | null
       writeMemory?(key: string, value: string): boolean
       choose(id: string): string
+      wikipedia(action: WikiAction): string
       pause(): void
       remove(id: string): void
       initialChat(): string

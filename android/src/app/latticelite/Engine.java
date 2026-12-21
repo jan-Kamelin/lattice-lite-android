@@ -19,6 +19,8 @@ final class Engine {
     private boolean stopped() { return cancelled; }
     boolean hasText() { return !new String(output.toByteArray(), StandardCharsets.UTF_8).trim().isEmpty(); }
 
+    void respond(String text) { accept(text.getBytes(StandardCharsets.UTF_8)); }
+
     private void accept(byte[] piece) {
         output.write(piece, 0, piece.length);
         String text = new String(output.toByteArray(), StandardCharsets.UTF_8);

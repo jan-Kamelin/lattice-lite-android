@@ -243,6 +243,34 @@ public final class ChatService extends Service {
                             catch (SecurityException denied) { /* Notifications are optional. */ }
                         }
                     });
+                } else if (!engine.cancelled && ("reply".equals(mode) || "voice".equals(mode))
+                        && store.wikiEnabled()) {
+                    JSONObject last = messages.getJSONObject(messages.length() - 1);
+                    String question = last.getString("content");
+                    if ("user".equals(last.getString("role")) && Wikipedia.eligible(question)) {
+                        JSONArray hits;
+                        try {
+                            String previous = "";
+                            for (int i = messages.length() - 2; i > 0; i--) {
+                                JSONObject prior = messages.getJSONObject(i);
+                                if ("user".equals(prior.getString("role"))) {
+                                    previous = prior.getString("content");
+                                    break;
+                                }
+                            }
+                            hits = Wikipedia.search(store.folder, question, previous, () -> engine.cancelled);
+                        } catch (java.io.IOException | RuntimeException | LinkageError problem) {
+                            throw new IllegalStateException("Couldn’t read offline Wikipedia. Disable it or download it again in Settings.");
+                        }
+                        String payload = hits.toString();
+                        main.post(() -> {
+                            if (client == ui && !engine.cancelled) ui.replyEvent("sources", payload);
+                        });
+                        if (hits.length() == 0 && Wikipedia.explicit(question))
+                            engine.respond("I couldn’t find that in offline Wikipedia. Try another article title.");
+                        else
+                            last.put("content", Wikipedia.prompt(question, hits));
+                    }
                 }
                 List<String> turns = new ArrayList<>();
                 for (int i = 1; i < messages.length(); i++) {
@@ -251,7 +279,7 @@ public final class ChatService extends Service {
                     turns.add(role + "\n" + Engine.quote(msg.getString("content")));
                 }
                 JSONObject system = messages.getJSONObject(0);
-                if (!engine.cancelled) engine.run(store.file(v).getPath(), system.getString("content"),
+                if (!engine.cancelled && !engine.hasText()) engine.run(store.file(v).getPath(), system.getString("content"),
                         turns, Math.max(1, store.cores / 2), system.optString("compact", ""));
             } catch (Exception e) {
                 error = e.getMessage() == null ? "Unable to run Gemma." : e.getMessage();

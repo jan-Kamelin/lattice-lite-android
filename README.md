@@ -26,6 +26,24 @@ Use Wi-Fi for large downloads. **Pause** preserves progress. To resume, reopen t
 
 For builds and device requirements, see the [Android guide](android/README.md).
 
+## Offline Wikipedia on Android
+
+1. Install **v1.7.0** over your existing app to keep models, chats and memory. Open the sidebar and tap **Settings → Offline Wikipedia → Download · 297 MB**.
+2. Leave about 340 MB free for setup. You can switch apps, pause, or resume in Settings. Once the app verifies the download and builds its title index, **Check Wikipedia automatically** turns on. The files use about 303 MB.
+3. Type or say “Tell me about Mars” or “How tall is Mount Everest?” Most text and voice turns check the local index. The app also tries the previous topic for follow-ups such as “When was he born?” To request a lookup directly, try “Wikipedia Albert Einstein”.
+4. Check the **Offline Wikipedia** card below the answer. **Excerpt** works offline. Tapping an article title opens the original page in your browser. Turn off automatic lookup to keep the file for later, or tap **Remove download** to reclaim storage. Excerpts already saved in regular chats stay with those chats.
+
+<p>
+  <img src="docs/Wikipedia-setup.png" alt="The one-tap Wikipedia download in Android Settings" width="260">
+  <img src="docs/Wikipedia-answer.png" alt="Example Mars answer and its offline Wikipedia excerpt" width="260">
+</p>
+
+The [Kiwix English Top Mini archive](https://download.kiwix.org/zim/wikipedia/wikipedia_en_top_mini_2026-09.zim) contains about 50,000 selected English summaries from September 2026. It has limited coverage and can be out of date. Article titles and aliases can be ambiguous. Gemma is instructed to say when it doesn’t know and to avoid inventing details. It can still misread a source. Compare important claims with the excerpts.
+
+The download contacts Wikimedia with GitHub as a backup. After installation, lookup stays on the phone. Common greetings, personal memory commands, file attachments and some writing requests skip lookup. If there’s no match, the app labels the gap and never switches to an online search automatically. An explicit Wikipedia request with no match asks you to try another title. **Web** is a separate online choice for a single typed message.
+
+Excerpts are from Wikipedia contributors via Kiwix under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [attribution and changes](android/wiki/NOTICE.md).
+
 ## Search the web on Android
 
 Tap **Web** beside the paperclip, type a self-contained question and send it. You can also type first and then tap **Web**. No account, API key or extra download is needed. Tap **Web** again before sending to cancel the selection. Search turns off after each message.
@@ -80,7 +98,7 @@ Voice works in airplane mode after Gemma setup. The app processes audio in memor
 
 ## Automatic memory on Android
 
-Install **v1.6.0** over v1.5.0. The app moves existing memory, letters, chats and reflections into private files on this phone. There is no fixed number of saved memories or character limit for notes. Large collections still need free storage and RAM. Back up Home before changing phones. Uninstalling the app erases its local data.
+When upgrading from v1.5.0 or earlier, the app moves existing memory, letters, chats and reflections into private files on this phone. There is no fixed number of saved memories or character limit for notes. Large collections still need free storage and RAM. Back up Home before changing phones. Uninstalling the app erases its local data.
 
 Automatic memory is on by default in regular text and voice chats. Try saying “My project is called Finch. It uses Kotlin and SQLite. It runs offline because our farm has no reception.” In another chat, ask “Which database did I choose for Finch?” The app searches the saved details and gives Gemma the most relevant parts. Expand **Saved details for this reply** when available to see the excerpts for the latest reply. Small models may skip facts or get them wrong.
 

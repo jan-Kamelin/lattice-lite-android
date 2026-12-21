@@ -2,6 +2,28 @@
 
 The app bundles the React chat interface in an Android WebView. The WebView can load only packaged assets. Java manages downloads in private storage. A native ARM64 llama.cpp library runs Gemma on CPU. Chat transcripts and saved notes use app-private files. Uninstalling the app or clearing its data removes local files and memory.
 
+## Offline Wikipedia
+
+[wiki/decoder.sh](wiki/decoder.sh) fetches and verifies Zstandard 1.5.7 and jsoup 1.21.2 during packaging. The APK contains the native ARM64 decoder, the Java 8 parser classes and their [notices](wiki/NOTICE.md). The archive is a separate in-app download.
+
+Transfer downloads the September 2026 English Top Mini ZIM from Wikimedia over HTTPS and retries against the v1.7.0 GitHub release. The service verifies the exact size and SHA-256 from the [Kiwix metalink](https://download.kiwix.org/zim/wikipedia/wikipedia_en_top_mini_2026-09.zim.meta4) before parsing or installing. The reader is specific to this edition and its ZIM layout. Updating the archive requires validating the header, MIME and cluster layout, entry count, checksum and title index, and updating the edition labels.
+
+The index contains sorted 64-bit keys for 705,601 directory entries, including redirects. The reader checks the original path to resolve hash collisions, follows bounded redirects, decompresses only matching clusters and parses article text without loading HTML in a WebView. ChatService checks the local archive on the reply worker for most ordinary typed and voice turns. The model sees up to two excerpts. The UI receives the titles, revision links and text separately from the model output. Explicit Web requests, memory reviews, letters and reflections use their own paths.
+
+To test with the full archive on Linux, set JAVA_HOME and JSON_JAR as described below. This test downloads 297 MB and builds an index in android/build/wiki.
+
+```sh
+(cd android && wiki/decoder.sh host)
+book=wikipedia_en_top_mini_2026-09.zim
+curl -fL -C - "https://dumps.wikimedia.org/kiwix/zim/wikipedia/$book" -o "android/build/wiki/$book"
+echo "9e75b5f03b4ff61864772d811bd9715c9cdc27a429229abb779aaa3cc3aa8e05  android/build/wiki/$book" | sha256sum -c -
+cp_path="android/build/classes:android/build/wiki/parser.jar:$JSON_JAR"
+javac --release 11 -cp "$cp_path" -d android/build/classes android/src/app/latticelite/{Engine,WikiArchive,Wikipedia}.java android/tests/WikiSmoke.java
+java -Xmx64m -Djava.library.path=android/build/wiki:android/build/host -cp "$cp_path" app.latticelite.WikiSmoke android/build/wiki
+```
+
+Append the path to a Gemma GGUF as a second argument to WikiSmoke to exercise inference after building the host runtime below. On a phone, pause a partial download, restart, resume and wait for indexing. In airplane mode, check sources for typed and spoken questions, regenerate a reply, disable lookups and remove the download. Confirm that old excerpts remain in chat history.
+
 ## Optional web search
 
 The Android composer sends mode `web` for an explicit single-message search. The existing ChatService starts the reply session before the network request so the user can switch apps. WebView's `connect-src 'none'` policy stays in place. `WebSearch.java` sends a single HTTPS POST to [Exa’s hosted MCP endpoint](https://exa.ai/docs/reference/exa-mcp) using the fixed `web_search_exa` tool. The only user-provided field in the outgoing body is the latest typed query, limited to 500 characters. The app supplies no credentials, follows no redirects and never fetches result pages. Standard requests, voice, memory reviews, reflections and letters bypass this path.

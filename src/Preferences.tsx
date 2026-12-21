@@ -5,6 +5,9 @@ import {
   AudioLines,
   Bell,
   Brain,
+  BookOpen,
+  Download,
+  Pause,
   ChevronRight,
   CircleCheck,
   Cpu,
@@ -20,7 +23,7 @@ import {
   Type,
   type LucideIcon,
 } from 'lucide-react'
-import { android, device } from './native'
+import { android, device, type WikiAction, type Device } from './native'
 import { levels, score, type Trust } from './trust'
 import type { Relationship } from './useTrust'
 import './preferences.css'
@@ -337,6 +340,123 @@ function storage(bytes: number) {
   return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.round(bytes / 1e6) + ' MB'
 }
 
+function WikipediaCard({ state, update }: { state: Device; update: (next: Device) => void }) {
+  const wiki = state.wiki
+  const [error, fail] = useState('')
+  const [starting, wait] = useState(false)
+  useEffect(() => {
+    if (!starting && !wiki?.busy && !state.busy) return
+    const timer = window.setInterval(() => {
+      const next = device()
+      update(next)
+      if (next.wiki?.busy || next.wiki?.installed || next.wiki?.error) wait(false)
+    }, 400)
+    const deadline = window.setTimeout(() => wait(false), 8000)
+    return () => {
+      clearInterval(timer)
+      clearTimeout(deadline)
+    }
+  }, [wiki?.busy, starting, state.busy, update])
+  if (!wiki) return null
+  const { size, saved, busy, installed, enabled, verifying, indexing } = wiki
+  function act(action: WikiAction) {
+    const message = android!.wikipedia(action)
+    fail(message)
+    wait(!message && action === 'download')
+    update(device())
+  }
+  const progress = Math.floor((100 * saved) / size)
+  const status = indexing
+    ? 'Indexing articles…'
+    : verifying
+      ? 'Verifying download…'
+      : busy
+        ? 'Downloading'
+        : starting
+          ? 'Starting…'
+          : 'Paused'
+  return (
+    <>
+      <h2>Offline Wikipedia</h2>
+      <section aria-label="Offline Wikipedia" className="pref-group wiki-card">
+        <Row
+          icon={BookOpen}
+          label="50,000 English summaries"
+          detail={'Kiwix · Sep 2026' + (installed ? ' · On this phone' : '')}
+        />
+        <p>
+          Gemma checks Wikipedia on this phone for most text and voice replies. Read the excerpts to
+          check answers. Some topics are missing or out of date.
+        </p>
+        {installed ? (
+          <Row
+            icon={CircleCheck}
+            label="Check Wikipedia automatically"
+            detail={enabled ? 'On · Works offline' : 'Off · Download kept'}
+          >
+            <Switch
+              label="Check Wikipedia automatically"
+              on={enabled}
+              change={(on) => act(on ? 'enable' : 'disable')}
+            />
+          </Row>
+        ) : (
+          <>
+            {(busy || starting || saved > 0) && (
+              <div className="wiki-progress">
+                <div className="trust-target" role="status">
+                  {status}{' '}
+                  <span>
+                    {storage(saved)} of {storage(size)} · {progress}%
+                  </span>
+                </div>
+                <progress aria-label="Wikipedia download" value={saved} max={size} />
+              </div>
+            )}
+            {state.busy ? (
+              <p>Finish the Gemma download first.</p>
+            ) : busy ? (
+              <button className="secondary" disabled={verifying} onClick={() => act('pause')}>
+                <Pause size={16} />
+                Pause
+              </button>
+            ) : (
+              <button className="primary" disabled={starting} onClick={() => act('download')}>
+                <Download size={16} />
+                {saved ? 'Resume' : 'Download · ' + storage(size)}
+              </button>
+            )}
+          </>
+        )}
+        {(error || wiki.error) && <p role="alert">{error || wiki.error}</p>}
+        {(installed || saved > 0) && !busy && !starting && (
+          <button
+            className="danger"
+            onClick={() => {
+              if (confirm('Remove Wikipedia from this phone? Excerpts in existing chats will stay.'))
+                act('remove')
+            }}
+          >
+            Remove download
+          </button>
+        )}
+        <details>
+          <summary>Sources and privacy</summary>
+          <p>
+            The pack downloads from Wikimedia or GitHub. After setup, questions stay on this phone unless
+            you select Web. Article links open in your browser.
+          </p>
+          <p>
+            Selected excerpts from Wikipedia contributors via Kiwix, licensed under{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Allow about 303
+            MB including the title index.
+          </p>
+        </details>
+      </section>
+    </>
+  )
+}
+
 export function Preferences(props: Options) {
   const { name, relationship, temporary, open, close } = props
   const [details, showDetails] = useState(false)
@@ -424,6 +544,7 @@ export function Preferences(props: Options) {
                 </>
               )}
             </section>
+            <WikipediaCard state={state} update={update} />
             <h2>Web search</h2>
             <section className="pref-group">
               <Row
@@ -487,7 +608,7 @@ export function Preferences(props: Options) {
               </Row>
             </section>
             <p className="pref-note">
-              <LockKeyhole size={14} /> Lattice Lite 1.6.0 · On-device AI
+              <LockKeyhole size={14} /> Lattice Lite 1.7.0 · On-device AI
             </p>
           </>
         )}

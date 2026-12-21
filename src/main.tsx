@@ -31,6 +31,7 @@ import {
   type Connection,
   type Message,
   type Source,
+  webSources,
 } from './chat'
 import { identity, initialHome, letterRequest } from './continuity'
 import { Settings } from './Settings'
@@ -192,7 +193,7 @@ function App() {
   }
   function retry() {
     const messages = last?.role === 'assistant' ? chat.messages.slice(0, -1) : chat.messages
-    generate(messages, last?.sources ? 'web' : 'reply')
+    generate(messages, webSources(last?.sources) ? 'web' : 'reply')
   }
 
   async function generate(
@@ -294,7 +295,7 @@ function App() {
           (hits) => {
             sources = hits
             updateSources(hits)
-            setStatus('Reading sources on your phone…')
+            setStatus(hits.length ? 'Reading sources on your phone…' : 'Thinking…')
           },
         )
         if (trust && incoming && result.trim() && !signal.aborted) {
@@ -601,7 +602,9 @@ function App() {
                       busy={busy}
                       sources={m.sources}
                       retry={
-                        i === chat.messages.length - 1 && (!m.sources || webAllowed) ? retry : undefined
+                        i === chat.messages.length - 1 && (!webSources(m.sources) || webAllowed)
+                          ? retry
+                          : undefined
                       }
                     />
                   ),

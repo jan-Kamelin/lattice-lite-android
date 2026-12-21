@@ -22,6 +22,9 @@ shutil.copy("../dist/.vite/license.md",folder/"ThirdParty.md")
 PY
 export VOICE_CACHE="${VOICE_CACHE:-build/voice}"
 python3 voice/prepare.py
+wiki/decoder.sh
+mkdir -p "$out/assets/wiki-notices"
+cp wiki/LICENSE-* wiki/NOTICE.md "$out/assets/wiki-notices/"
 mkdir -p "$out/assets/voice-notices"
 cp voice/LICENSE-* voice/MODEL_CARD voice/NOTICE.md "$out/assets/voice-notices/"
 toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -31,8 +34,8 @@ toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 "$toolchain/llvm-strip" --strip-unneeded "$out/lib/arm64-v8a/libvoice.so"
 aapt2 compile --dir res -o "$out/res.zip"
 aapt2 link --java "$out" -0 zip -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A "$out/assets" -o "$out/base.apk" "$out/res.zip"
-javac --release 11 -cp "$ANDROID_JAR" -d "$out/classes" "$out/app/latticelite/R.java" src/app/latticelite/*.java
-d8 --min-api 28 --lib "$ANDROID_JAR" --output "$out/dex" "$out"/classes/app/latticelite/*.class
+javac --release 11 -cp "$ANDROID_JAR:build/wiki/parser.jar" -d "$out/classes" "$out/app/latticelite/R.java" src/app/latticelite/*.java
+d8 --min-api 28 --lib "$ANDROID_JAR" --output "$out/dex" build/wiki/parser.jar "$out"/classes/app/latticelite/*.class
 stripper="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 "$stripper" --strip-unneeded build/arm64/liblattice.so -o "$out/lib/arm64-v8a/liblattice.so"
 (cd "$out" && zip -q -0 base.apk lib/arm64-v8a/*.so && zip -qj base.apk dex/classes.dex)

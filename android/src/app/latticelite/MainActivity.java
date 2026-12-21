@@ -247,7 +247,7 @@ public final class MainActivity extends Activity implements ChatService.Client {
 
         @JavascriptInterface public String choose(String id) {
             Variant v = Variant.valueOf(id);
-            if (Transfer.running != null || busy()) return "Finish the current task first.";
+            if (Transfer.active() || busy()) return "Finish the current task first.";
             String reason = store.check(v, store.memory(), store.folder.getUsableSpace());
             if (!reason.isEmpty()) return reason;
             Transfer.error = "";
@@ -260,10 +260,40 @@ public final class MainActivity extends Activity implements ChatService.Client {
             return "";
         }
 
-        @JavascriptInterface public void pause() { Transfer.paused = true; }
+        @JavascriptInterface public void pause() { if (Transfer.running != null) Transfer.paused = true; }
+
+        @JavascriptInterface public String wikipedia(String action) {
+            File dir = store.folder;
+            if ("pause".equals(action)) {
+                if (Transfer.wiki) Transfer.paused = true;
+                return "";
+            }
+            if (Transfer.active() || busy()) return "Finish the current task first.";
+            if ("enable".equals(action) || "disable".equals(action)) {
+                store.prefs.edit().putBoolean("wikiEnabled", "enable".equals(action)).apply();
+                return "";
+            }
+            Transfer.wikiError = "";
+            if ("remove".equals(action)) {
+                WikiArchive.close();
+                for (File file : new File[] { WikiArchive.book(dir), WikiArchive.index(dir),
+                        WikiArchive.partial(dir), new File(WikiArchive.index(dir) + ".new") }) {
+                    if (file.exists() && !file.delete()) return "Couldn’t remove Wikipedia. Try again.";
+                }
+                return "";
+            }
+            if (!"download".equals(action) || WikiArchive.ready(dir)) return "";
+            long saved = WikiArchive.partial(dir).length();
+            if (dir.getUsableSpace() < WikiArchive.SIZE - (saved <= WikiArchive.SIZE ? saved : 0) + (40L << 20))
+                return "Free up storage for Wikipedia and its title index, then retry.";
+            try {
+                startForegroundService(new Intent(MainActivity.this, Transfer.class).putExtra("variant", "WIKIPEDIA"));
+            } catch (RuntimeException e) { return "Open the app in the foreground and retry."; }
+            return "";
+        }
 
         @JavascriptInterface public void remove(String id) {
-            if (Transfer.running != null || busy()) return;
+            if (Transfer.active() || busy()) return;
             Variant v = Variant.valueOf(id);
             if (v == store.current()) store.prefs.edit().remove("active").apply();
             store.part(v).delete();

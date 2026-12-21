@@ -45,6 +45,20 @@ final class Store {
         if (manager.isLowRamDevice() && v != Variant.SMALL) return "Use the compact model on this device";
         return v.check(info.totalMem, info.availMem, disk, cores, saved(v));
     }
+    boolean wikiEnabled() {
+        return prefs.getBoolean("wikiEnabled", true) && WikiArchive.ready(folder);
+    }
+
+    private JSONObject wikiState() throws JSONException {
+        boolean installed = WikiArchive.ready(folder);
+        boolean busy = Transfer.wiki;
+        long saved = installed ? WikiArchive.SIZE : Math.min(WikiArchive.partial(folder).length(), WikiArchive.SIZE);
+        return new JSONObject().put("installed", installed).put("enabled", wikiEnabled())
+            .put("saved", saved).put("size", WikiArchive.SIZE).put("busy", busy)
+            .put("verifying", busy && Transfer.verifying).put("indexing", busy && Transfer.indexing)
+            .put("error", Transfer.wikiError);
+    }
+
     String state() throws JSONException {
         ActivityManager.MemoryInfo info = memory();
         long disk = folder.getUsableSpace();
@@ -70,6 +84,7 @@ final class Store {
             .put("active", active == null ? "" : active.name())
             .put("best", best == null ? "" : best.name())
             .put("busy", busy == null ? "" : busy.name())
-            .put("verifying", Transfer.verifying).put("error", Transfer.error).toString();
+            .put("wiki", wikiState())
+            .put("verifying", busy != null && Transfer.verifying).put("error", Transfer.error).toString();
     }
 }
