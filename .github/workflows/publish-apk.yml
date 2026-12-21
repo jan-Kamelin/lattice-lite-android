@@ -1,0 +1,45 @@
+name: Publish signed Android APK
+on:
+  push:
+    branches: [release/apk-v1.7.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'jan-Kamelin/lattice-lite-android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_REPO: jan-Kamelin/lattice-lite-android
+    steps:
+      - name: Restore pinned speech assets in the signed package
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 "https://github.com/$GH_REPO.git" "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- release android/voice/prepare.py
+          mkdir -p build/apk/assets
+          python3 android/voice/prepare.py
+          lib=build/apk/lib/arm64-v8a
+          cat release/part-0 build/apk/assets/voice.zip release/part-1 \
+              "$lib/libonnxruntime.so" release/part-2 "$lib/libsherpa-onnx-c-api.so" \
+              release/part-3 > release/Lattice-Lite.apk
+          cd release
+          sha256sum --check Lattice-Lite.apk.sha256
+          echo 'c2cb8ed45ab702dc28bffb8f78d11f0f60299bed5c01f47f4d166da3fed5930f  Lattice-Lite.apk' | sha256sum --check
+      - name: Check the unmodified Kiwix mirror
+        run: |
+          set -euo pipefail
+          cd release
+          book=wikipedia_en_top_mini_2026-09.zim
+          curl --retry 3 -fsSL "https://dumps.wikimedia.org/kiwix/zim/wikipedia/$book" -o "$book" ||
+            curl --retry 2 -fsSL "https://download.kiwix.org/zim/wikipedia/$book" -o "$book"
+          echo "9e75b5f03b4ff61864772d811bd9715c9cdc27a429229abb779aaa3cc3aa8e05  $book" | sha256sum --check
+      - name: Publish v1.7.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          gh release create v1.7.0 Lattice-Lite.apk Lattice-Lite.apk.sha256 wikipedia_en_top_mini_2026-09.zim \
+            --target de37f42ebd71c8e1da177386dd435ca408b02deb \
+            --title 'Lattice Lite for Android v1.7.0 · Offline Wikipedia' --notes-file android-release.md
